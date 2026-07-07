@@ -25,9 +25,80 @@ class ProblemControllerTest {
     void testListProblems() throws Exception {
         mockMvc.perform(get("/api/v1/problems"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[0].name", is("nqueens")))
-                .andExpect(jsonPath("$[1].name", is("sudoku")));
+                .andExpect(jsonPath("$[1].name", is("sudoku")))
+                .andExpect(jsonPath("$[2].name", is("graph-coloring")));
+    }
+
+    @Test
+    void testSolveGraphColoring_Triangle3Colorable() throws Exception {
+        // A triangle (K3) needs 3 colors and is colorable with 3.
+        String request = """
+                {
+                    "nodes": ["A", "B", "C"],
+                    "edges": [[0, 1], [1, 2], [2, 0]],
+                    "numColors": 3
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/problems/graph-coloring")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("SATISFIABLE")))
+                .andExpect(jsonPath("$.satisfiable", is(true)))
+                .andExpect(jsonPath("$.solutions[0]", aMapWithSize(3)));
+    }
+
+    @Test
+    void testSolveGraphColoring_TriangleNot2Colorable() throws Exception {
+        // A triangle cannot be colored with 2 colors.
+        String request = """
+                {
+                    "nodes": ["A", "B", "C"],
+                    "edges": [[0, 1], [1, 2], [2, 0]],
+                    "numColors": 2
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/problems/graph-coloring")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("UNSATISFIABLE")))
+                .andExpect(jsonPath("$.satisfiable", is(false)));
+    }
+
+    @Test
+    void testSolveGraphColoring_InvalidEdgeIndex() throws Exception {
+        String request = """
+                {
+                    "nodes": ["A", "B"],
+                    "edges": [[0, 5]],
+                    "numColors": 2
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/problems/graph-coloring")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testSolveGraphColoring_EmptyNodes() throws Exception {
+        String request = """
+                {
+                    "nodes": [],
+                    "numColors": 3
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/problems/graph-coloring")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

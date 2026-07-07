@@ -26,20 +26,18 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("CSP Solver API")
                         .description("""
-                                A production-grade Constraint Satisfaction Problem (CSP) Solver microservice.
+                                A from-scratch Constraint Satisfaction Problem (CSP) Solver microservice.
 
                                 ## Features
-                                - **Backtracking Search** with configurable heuristics
+                                - **Backtracking Search** with forward checking and trailing-based rollback
                                 - **Arc Consistency (AC-3)** preprocessing
-                                - **Forward Checking** propagation
-                                - **Variable Ordering Heuristics**: MRV, Degree, Dom/WDeg
-                                - **Value Ordering Heuristics**: LCV (Least Constraining Value)
-                                - **Built-in Problems**: N-Queens, Sudoku, Graph Coloring, Map Coloring, Cryptarithmetic
+                                - **Variable Ordering Heuristics**: MRV, Degree, MRV+Degree, Dom/WDeg
+                                - **Built-in Problems**: N-Queens, Sudoku, Graph Coloring (REST endpoints)
                                 - **WebSocket Support** for real-time solving progress
 
                                 ## Performance
-                                - Solves 1000-Queens in under 100ms using min-conflicts algorithm
-                                - Optimized BitSet-based domains for O(1) operations
+                                - Systematic backtracking (BitSet domains, trailing rollback) for exact and multi-solution queries
+                                - Min-conflicts local search for large N-Queens (1000 queens in ~20ms)
                                 """)
                         .version("1.0.0")
                         .contact(new Contact()

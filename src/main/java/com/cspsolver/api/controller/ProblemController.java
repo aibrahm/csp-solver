@@ -1,5 +1,6 @@
 package com.cspsolver.api.controller;
 
+import com.cspsolver.api.dto.request.GraphColoringRequest;
 import com.cspsolver.api.dto.request.NQueensRequest;
 import com.cspsolver.api.dto.request.SudokuRequest;
 import com.cspsolver.api.dto.response.SolveResponse;
@@ -7,6 +8,7 @@ import com.cspsolver.core.model.Assignment;
 import com.cspsolver.core.model.CSP;
 import com.cspsolver.core.model.Variable;
 import com.cspsolver.core.model.Domain;
+import com.cspsolver.problems.GraphColoringProblem;
 import com.cspsolver.problems.NQueensMinConflicts;
 import com.cspsolver.problems.NQueensProblem;
 import com.cspsolver.problems.SudokuProblem;
@@ -154,6 +156,47 @@ public class ProblemController {
         }));
     }
 
+    @PostMapping("/graph-coloring")
+    @Operation(summary = "Solve graph coloring problem",
+            description = "Assign one of k colors to every node of an undirected graph so that no edge joins " +
+                    "two nodes of the same color. Returns UNSATISFIABLE when the graph is not k-colorable.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Problem solved (satisfiable or proven uncolorable)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = SolveResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request parameters",
+                    content = @Content(mediaType = "application/json"))
+    })
+    public ResponseEntity<SolveResponse> solveGraphColoring(@Valid @RequestBody GraphColoringRequest request) {
+        List<int[]> edges = new java.util.ArrayList<>();
+        for (List<Integer> edge : request.edges()) {
+            if (edge == null || edge.size() != 2) {
+                throw new IllegalArgumentException("Each edge must be a pair of node indices");
+            }
+            int u = edge.get(0);
+            int v = edge.get(1);
+            if (u < 0 || u >= request.nodes().size() || v < 0 || v >= request.nodes().size()) {
+                throw new IllegalArgumentException("Edge references node index out of range: [" + u + ", " + v + "]");
+            }
+            edges.add(new int[]{u, v});
+        }
+
+        GraphColoringProblem problem = new GraphColoringProblem(request.nodes(), edges, request.numColors());
+        CSP<Integer> csp = problem.create();
+
+        SolverConfiguration<Integer> config = buildConfig(
+                request.timeoutMs(),
+                1,
+                request.variableHeuristic(),
+                request.useAC3()
+        );
+
+        BacktrackingSolver<Integer> solver = new BacktrackingSolver<>(config);
+        SolverResult<Integer> result = solver.solve(csp);
+
+        return ResponseEntity.ok(SolveResponse.from(result, assignment ->
+                assignmentToMap(assignment, csp.getVariables())));
+    }
+
     @GetMapping("/nqueens/{n}")
     @Operation(summary = "Solve N-Queens with default settings",
             description = "Quick solve for N-Queens with optimized default configuration (MRV+Degree heuristic, AC-3 preprocessing)")
@@ -192,6 +235,17 @@ public class ProblemController {
                         "endpoint", "/api/v1/problems/sudoku",
                         "parameters", Map.of(
                                 "grid", "9x9 grid with 0 for empty cells",
+                                "timeoutMs", "Solving timeout in milliseconds"
+                        )
+                ),
+                Map.of(
+                        "name", "graph-coloring",
+                        "description", "Graph k-coloring",
+                        "endpoint", "/api/v1/problems/graph-coloring",
+                        "parameters", Map.of(
+                                "nodes", "List of node names",
+                                "edges", "Undirected edges as pairs of node indices",
+                                "numColors", "Number of available colors",
                                 "timeoutMs", "Solving timeout in milliseconds"
                         )
                 )
