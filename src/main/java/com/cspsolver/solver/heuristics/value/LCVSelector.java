@@ -46,9 +46,10 @@ public class LCVSelector<T> implements ValueSelector<T> {
             Assignment<T> assignment,
             Map<Variable<T>, Domain<T>> domains) {
 
-        // Skip LCV for large domains - too expensive
+        // Skip LCV for large domains - too expensive. Snapshot the values so the
+        // returned order does not alias the domain the solver is mutating.
         if (domain.size() > maxDomainSize) {
-            return domain;
+            return domain.getValues();
         }
 
         // Compute conflict count for each value

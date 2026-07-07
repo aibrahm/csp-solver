@@ -5,6 +5,7 @@ import com.cspsolver.core.model.CSP;
 import com.cspsolver.core.model.Domain;
 import com.cspsolver.core.model.Variable;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -23,8 +24,11 @@ public class DefaultValueSelector<T> implements ValueSelector<T> {
             Assignment<T> assignment,
             Map<Variable<T>, Domain<T>> domains) {
 
-        // Return values in their natural iteration order
-        return domain;
+        // Snapshot the current values so iteration is stable even as the solver
+        // reduces and restores this domain while trying each value. Returning
+        // the live domain would alias the iterator to a mutating BitSet.
+        List<T> snapshot = domain.getValues();
+        return snapshot;
     }
 
     @Override

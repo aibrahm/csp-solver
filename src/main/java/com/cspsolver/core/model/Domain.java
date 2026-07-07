@@ -19,6 +19,12 @@ public class Domain<T> implements Iterable<T> {
     // Stack of saved states for backtracking
     private final Deque<BitSet> checkpoints = new ArrayDeque<>();
 
+    // Optional search trail: when attached, the domain snapshots itself the
+    // first time it mutates within a frame so the solver can roll it back
+    // without copying untouched domains.
+    private DomainTrail trail;
+    private long trailFrame = 0L;
+
     /**
      * Creates a domain with the given values.
      */
@@ -100,12 +106,37 @@ public class Domain<T> implements Iterable<T> {
     }
 
     /**
+     * Attaches a search trail so this domain snapshots itself on first mutation
+     * within a frame, enabling cheap targeted rollback during backtracking.
+     */
+    public void setTrail(DomainTrail trail) {
+        this.trail = trail;
+        this.trailFrame = 0L;
+    }
+
+    /**
+     * Snapshots the current state onto the checkpoint stack the first time the
+     * domain is mutated within the trail's current frame, and registers with
+     * the trail so it gets rolled back when the frame ends. No-op when no trail
+     * is attached (frame 0) or the domain was already snapshotted this frame.
+     */
+    private void recordBeforeMutation() {
+        DomainTrail t = trail;
+        if (t != null && trailFrame != t.currentFrame()) {
+            checkpoints.push((BitSet) activeMask.clone());
+            trailFrame = t.currentFrame();
+            t.register(this);
+        }
+    }
+
+    /**
      * Removes a value from the domain.
      * @return true if the value was present and removed
      */
     public boolean remove(T value) {
         Integer idx = valueIndex.get(value);
         if (idx != null && activeMask.get(idx)) {
+            recordBeforeMutation();
             activeMask.clear(idx);
             size--;
             return true;
@@ -120,6 +151,7 @@ public class Domain<T> implements Iterable<T> {
     public boolean restore(T value) {
         Integer idx = valueIndex.get(value);
         if (idx != null && !activeMask.get(idx)) {
+            recordBeforeMutation();
             activeMask.set(idx);
             size++;
             return true;
@@ -135,6 +167,7 @@ public class Domain<T> implements Iterable<T> {
         if (idx == null) {
             throw new IllegalArgumentException("Value not in original domain: " + value);
         }
+        recordBeforeMutation();
         activeMask.clear();
         activeMask.set(idx);
         size = 1;
@@ -245,6 +278,7 @@ public class Domain<T> implements Iterable<T> {
                 throw new IllegalStateException();
             }
             if (activeMask.get(currentIndex)) {
+                recordBeforeMutation();
                 activeMask.clear(currentIndex);
                 size--;
             }

@@ -4,6 +4,7 @@ import com.cspsolver.core.constraint.Constraint;
 import com.cspsolver.core.model.Assignment;
 import com.cspsolver.core.model.CSP;
 import com.cspsolver.core.model.Domain;
+import com.cspsolver.core.model.DomainTrail;
 import com.cspsolver.core.model.Variable;
 import com.cspsolver.core.propagation.AC3Propagator;
 import com.cspsolver.core.propagation.PropagationResult;
@@ -14,7 +15,7 @@ import com.cspsolver.solver.metrics.SolverMetrics;
 import com.cspsolver.websocket.SolverEventPublisher;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,11 +28,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class BacktrackingSolver<T> implements Solver<T> {
 
+    /**
+     * Minimum interval between assignment-carrying PROGRESS events,
+     * capping the stream at roughly 30 events per second.
+     */
+    private static final long PROGRESS_INTERVAL_MS = 34;
+
     private final SolverConfiguration<T> config;
     private final SolverMetrics metrics;
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final AtomicBoolean solving = new AtomicBoolean(false);
     private volatile long deadline;
+    private long lastProgressMs;
 
     public BacktrackingSolver() {
         this(SolverConfiguration.defaultConfig());
@@ -49,6 +57,7 @@ public class BacktrackingSolver<T> implements Solver<T> {
         solving.set(true);
         metrics.reset();
         deadline = System.currentTimeMillis() + config.getTimeoutMillis();
+        lastProgressMs = 0;
 
         // Reset variable selector state
         config.getVariableSelector().reset();
@@ -63,6 +72,14 @@ public class BacktrackingSolver<T> implements Solver<T> {
         try {
             // Initialize working domains
             Map<Variable<T>, Domain<T>> domains = csp.createWorkingDomains();
+
+            // Attach a shared trail so search nodes roll back only the domains
+            // they actually mutate rather than copying the whole map per node.
+            // Preprocessing runs in frame 0, which the trail never rolls back.
+            DomainTrail trail = new DomainTrail();
+            for (Domain<T> domain : domains.values()) {
+                domain.setTrail(trail);
+            }
 
             // AC-3 preprocessing
             if (config.isUseAC3Preprocessing()) {
@@ -86,7 +103,7 @@ public class BacktrackingSolver<T> implements Solver<T> {
             List<Assignment<T>> solutions = new ArrayList<>();
 
             // Start backtracking search
-            boolean success = backtrack(assignment, domains, csp, solutions, 0, publisher, sessionId);
+            boolean success = backtrack(assignment, domains, trail, csp, solutions, 0, publisher, sessionId);
 
             metrics.stop();
 
@@ -120,6 +137,7 @@ public class BacktrackingSolver<T> implements Solver<T> {
     private boolean backtrack(
             Assignment<T> assignment,
             Map<Variable<T>, Domain<T>> domains,
+            DomainTrail trail,
             CSP<T> csp,
             List<Assignment<T>> solutions,
             int depth,
@@ -137,6 +155,9 @@ public class BacktrackingSolver<T> implements Solver<T> {
             metrics.incrementSolutionsFound();
 
             if (publisher != null) {
+                // Unthrottled snapshot so subscribers always receive the full
+                // solution board before the SOLUTION_FOUND event.
+                publisher.onProgress(sessionId, snapshotAssignments(assignment, csp), metrics.snapshot());
                 publisher.onSolutionFound(sessionId, solutions.size(), metrics.snapshot());
             }
 
@@ -166,10 +187,18 @@ public class BacktrackingSolver<T> implements Solver<T> {
 
         // Try each value
         for (T value : orderedValues) {
+            // Stop promptly at the deadline rather than grinding through the
+            // remaining values of a wide node.
+            if (cancelled.get() || isTimedOut()) {
+                return false;
+            }
             metrics.incrementNodesExplored();
 
-            // Save domain states for backtracking
-            Map<Variable<T>, Domain<T>> savedDomains = saveDomains(domains);
+            // Open a trail frame; every domain mutated below (the assignment
+            // itself plus any forward-checking reductions) snapshots itself once
+            // and is rolled back when the frame ends.
+            long parentFrame = trail.currentFrame();
+            int frameMark = trail.beginFrame();
 
             // Make assignment
             assignment.assign(var, value);
@@ -177,6 +206,7 @@ public class BacktrackingSolver<T> implements Solver<T> {
 
             if (publisher != null) {
                 publisher.onValueAssigned(sessionId, var.getName(), value, depth);
+                publishProgressThrottled(publisher, sessionId, assignment, csp);
             }
 
             // Propagate
@@ -189,7 +219,7 @@ public class BacktrackingSolver<T> implements Solver<T> {
 
             if (!propResult.isContradiction()) {
                 // Recurse
-                if (backtrack(assignment, domains, csp, solutions, depth + 1, publisher, sessionId)) {
+                if (backtrack(assignment, domains, trail, csp, solutions, depth + 1, publisher, sessionId)) {
                     return true;
                 }
             }
@@ -197,7 +227,7 @@ public class BacktrackingSolver<T> implements Solver<T> {
             // Backtrack
             metrics.incrementBacktracks();
             assignment.unassign(var);
-            restoreDomains(domains, savedDomains);
+            trail.endFrame(frameMark, parentFrame);
 
             // Record failure for learning heuristics
             if (propResult.isContradiction() && propResult.getFailedConstraint() != null) {
@@ -208,15 +238,40 @@ public class BacktrackingSolver<T> implements Solver<T> {
 
             if (publisher != null) {
                 publisher.onBacktrack(sessionId, var.getName(), depth);
-            }
-
-            // Periodically publish progress
-            if (publisher != null && metrics.getNodesExplored() % 1000 == 0) {
-                publisher.onProgress(sessionId, metrics.snapshot());
+                publishProgressThrottled(publisher, sessionId, assignment, csp);
             }
         }
 
         return false;
+    }
+
+    /**
+     * Publishes an assignment-carrying PROGRESS event, throttled to
+     * {@link #PROGRESS_INTERVAL_MS} so a fast search cannot flood subscribers.
+     * Callers must have already checked that a publisher is attached, so the
+     * no-publisher path pays nothing beyond the existing null check.
+     */
+    private void publishProgressThrottled(SolverEventPublisher publisher, String sessionId,
+                                          Assignment<T> assignment, CSP<T> csp) {
+        long now = System.currentTimeMillis();
+        if (now - lastProgressMs < PROGRESS_INTERVAL_MS) {
+            return;
+        }
+        lastProgressMs = now;
+        publisher.onProgress(sessionId, snapshotAssignments(assignment, csp), metrics.snapshot());
+    }
+
+    /**
+     * Copies the current partial assignment into a name-to-value map for publishing.
+     */
+    private Map<String, Object> snapshotAssignments(Assignment<T> assignment, CSP<T> csp) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        for (Variable<T> variable : csp.getVariables()) {
+            if (assignment.isAssigned(variable)) {
+                snapshot.put(variable.getName(), assignment.getValue(variable));
+            }
+        }
+        return snapshot;
     }
 
     /**
@@ -230,26 +285,6 @@ public class BacktrackingSolver<T> implements Solver<T> {
             }
         }
         return unassigned;
-    }
-
-    /**
-     * Saves current domain states.
-     */
-    private Map<Variable<T>, Domain<T>> saveDomains(Map<Variable<T>, Domain<T>> domains) {
-        Map<Variable<T>, Domain<T>> saved = new HashMap<>();
-        for (Map.Entry<Variable<T>, Domain<T>> entry : domains.entrySet()) {
-            saved.put(entry.getKey(), entry.getValue().copy());
-        }
-        return saved;
-    }
-
-    /**
-     * Restores domain states from saved copy.
-     */
-    private void restoreDomains(Map<Variable<T>, Domain<T>> domains, Map<Variable<T>, Domain<T>> saved) {
-        for (Map.Entry<Variable<T>, Domain<T>> entry : saved.entrySet()) {
-            domains.put(entry.getKey(), entry.getValue());
-        }
     }
 
     /**
