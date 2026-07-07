@@ -4,6 +4,8 @@ import com.cspsolver.solver.metrics.SolverMetrics;
 import com.cspsolver.websocket.message.SolverMessage;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import java.util.Map;
+
 /**
  * Implementation of SolverEventPublisher that sends events via STOMP/WebSocket.
  */
@@ -57,6 +59,12 @@ public class StompSolverEventPublisher implements SolverEventPublisher {
     @Override
     public void onProgress(String sessionId, SolverMetrics.Snapshot metricsSnapshot) {
         send(SolverMessage.progress(sessionId, metricsSnapshot));
+    }
+
+    @Override
+    public void onProgress(String sessionId, Map<String, Object> assignments,
+                           SolverMetrics.Snapshot metricsSnapshot) {
+        send(SolverMessage.progress(sessionId, assignments, metricsSnapshot));
     }
 
     @Override

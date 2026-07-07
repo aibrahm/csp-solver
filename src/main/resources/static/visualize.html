@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N-Queens: watching backtracking search live</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext x='0' y='13' font-size='13' fill='%23262a33'%3E%E2%99%9B%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Schibsted+Grotesk:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fff1e5;
+    --paper-70: #f2e5d5;
+    --paper-50: #e9d8c3;
+    --ink: #262a33;
+    --ink-60: #66605c;
+    --ink-40: #a8a099;
+    --rule: #ccc1b7;
+    --claret: #990f3d;
+    --teal: #0d7680;
+    --oxford: #0f5499;
+    --serif: "Source Serif 4", Georgia, serif;
+    --sans: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shell { width: 100%; max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- header: FT chart-title convention ---------- */
+  header { padding-top: 26px; }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 3px solid var(--ink);
+    padding-bottom: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-60);
+  }
+  .topbar b { color: var(--ink); font-weight: 700; }
+  header h1 {
+    font-family: var(--serif);
+    font-size: clamp(26px, 4vw, 36px);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    margin: 18px 0 6px;
+    max-width: 34ch;
+  }
+  header .sub {
+    font-size: 15px;
+    color: var(--ink-60);
+    max-width: 68ch;
+    margin-bottom: 22px;
+  }
+  header .sub b { color: var(--ink); font-weight: 500; }
+
+  main {
+    flex: 1;
+    display: flex;
+    gap: 48px;
+    align-items: flex-start;
+    padding-bottom: 8px;
+  }
+
+  .sect-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    padding-top: 8px;
+    border-top: 1px solid var(--ink);
+    margin-bottom: 2px;
+  }
+  .sect-sub { font-size: 12px; color: var(--ink-60); margin-bottom: 12px; }
+
+  /* ---------- board ---------- */
+  .boardcol { flex: 0 1 auto; }
+  .board-grid { display: grid; grid-template-columns: auto auto; margin-top: 4px; }
+  #ranks { display: grid; padding-right: 7px; }
+  #ranks span {
+    display: flex; align-items: center; justify-content: flex-end;
+    font-size: 11px; color: var(--ink-40);
+    font-variant-numeric: tabular-nums;
+  }
+  #files { display: grid; padding-top: 5px; grid-column: 2; }
+  #files span { text-align: center; font-size: 11px; color: var(--ink-40); }
+  #board {
+    display: grid;
+    width: min(62vh, 540px, 88vw);
+    height: min(62vh, 540px, 88vw);
+    border: 1px solid var(--ink);
+  }
+  .sq { display: flex; align-items: center; justify-content: center; user-select: none; }
+  .sq.l { background: var(--paper); }
+  .sq.d { background: var(--paper-50); }
+  .sq .glyph { color: var(--ink); transform: scale(0); line-height: 1; }
+  .sq.q .glyph { transform: scale(1); transition: transform 100ms cubic-bezier(.2,1.5,.4,1); }
+  #board.solved .sq.q .glyph { color: var(--claret); transition: color 0.6s ease, transform 100ms; }
+  #board.failed { box-shadow: inset 0 0 0 2px var(--claret); }
+  .board-note { font-size: 12px; color: var(--ink-60); margin-top: 12px; }
+  .board-note b.ok { color: var(--teal); }
+  .board-note b.no { color: var(--claret); }
+
+  /* ---------- right column ---------- */
+  aside { flex: 1 1 300px; min-width: 280px; max-width: 360px; display: flex; flex-direction: column; }
+
+  .controls { display: flex; gap: 18px; align-items: flex-end; margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--ink-60); margin-bottom: 3px; }
+  input[type="number"], select {
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    padding: 6px 8px;
+    outline: none;
+    width: 90px;
+  }
+  select { width: 130px; cursor: pointer; }
+  input[type="number"]:focus, select:focus { border-color: var(--ink); }
+
+  #solveBtn {
+    background: var(--claret);
+    color: var(--paper);
+    border: none;
+    border-radius: 0;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 14px;
+    padding: 9px 22px 10px;
+    cursor: pointer;
+    transition: background 0.12s ease, opacity 0.12s ease;
+  }
+  #solveBtn:hover:not(:disabled) { background: #7c0c31; }
+  #solveBtn:disabled { opacity: 0.35; cursor: default; }
+
+  .statusline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-60); margin-bottom: 26px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-40); flex: none; }
+  .dot.live { background: var(--claret); animation: pulse 1s ease infinite; }
+  .dot.ok { background: var(--teal); }
+  .dot.bad { background: var(--claret); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+  .metric { padding: 8px 0 10px; border-bottom: 1px solid var(--rule); }
+  .metric .label { font-size: 12px; color: var(--ink-60); }
+  .metric .value {
+    font-family: var(--serif);
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--ink);
+  }
+  .metric .value.bt { color: var(--claret); }
+
+  .feedwrap { margin-top: 26px; }
+  #feed { height: 176px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  #feed div {
+    font-size: 12.5px;
+    color: var(--ink-40);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  #feed .assign { color: var(--ink-60); }
+  #feed .assign b { color: var(--ink); font-weight: 700; }
+  #feed .bt { color: var(--claret); }
+  #feed .sol { color: var(--teal); font-weight: 700; }
+
+  footer { border-top: 1px solid var(--rule); margin-top: 18px; }
+  footer .shell {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-top: 10px;
+    padding-bottom: 18px;
+    font-size: 11.5px;
+    color: var(--ink-60);
+  }
+
+  @media (max-width: 900px) { main { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="shell">
+    <div class="topbar"><span><b>CSP Solver</b> · search telemetry</span><span>constraint satisfaction / N-Queens</span></div>
+    <h1>Watching backtracking search work, one queen at a time</h1>
+    <p class="sub">
+      The solver streams every step over a WebSocket as it runs: <b>MRV + degree</b> variable ordering,
+      <b>forward checking</b> after each placement, and a retreat whenever a row runs out of safe squares.
+    </p>
+  </div>
+</header>
+
+<main class="shell">
+  <div class="boardcol">
+    <div class="sect-title">The position under search</div>
+    <div class="sect-sub">One queen per row; columns are the decision variables</div>
+    <div class="board-grid">
+      <div id="ranks"></div>
+      <div id="board" aria-label="chessboard"></div>
+      <div id="files"></div>
+    </div>
+    <div class="board-note" id="caption">Set a board size and press Solve</div>
+  </div>
+
+  <aside>
+    <div class="sect-title">Run a search</div>
+    <div class="sect-sub">Playback is paced for watchability; the figures are the solver's own</div>
+    <div class="controls">
+      <div class="field">
+        <label for="nInput">Board size</label>
+        <input id="nInput" type="number" min="1" max="30" step="1" value="8">
+      </div>
+      <div class="field">
+        <label for="speed">Playback</label>
+        <select id="speed">
+          <option value="30">Slow</option>
+          <option value="120" selected>Normal</option>
+          <option value="600">Fast</option>
+          <option value="0">Instant</option>
+        </select>
+      </div>
+      <button id="solveBtn" disabled>Solve</button>
+    </div>
+    <div class="statusline"><span class="dot" id="statusDot"></span><span id="statusText">Connecting&hellip;</span></div>
+
+    <div class="sect-title">Search figures</div>
+    <div class="sect-sub">Updated live from solver events</div>
+    <div class="metrics">
+      <div class="metric"><div class="value" id="mNodes">0</div><div class="label">Nodes explored</div></div>
+      <div class="metric"><div class="value bt" id="mBacktracks">0</div><div class="label">Backtracks</div></div>
+      <div class="metric"><div class="value" id="mElapsed">0</div><div class="label">Solver time, ms</div></div>
+      <div class="metric"><div class="value" id="mPlaced">0 / 8</div><div class="label">Queens placed</div></div>
+    </div>
+
+    <div class="feedwrap">
+      <div class="sect-title">Move record</div>
+      <div class="sect-sub">Assignments and retreats, most recent last</div>
+      <div id="feed"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div class="shell">
+    <span>Source: live solver telemetry &middot; STOMP over <code>/ws/solver</code>, publish <code>/app/solve</code>, subscribe <code>/topic/solver/{sessionId}</code></span>
+    <span>Graphic: csp-solver</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var boardEl = document.getElementById("board");
+  var ranksEl = document.getElementById("ranks");
+  var filesEl = document.getElementById("files");
+  var captionEl = document.getElementById("caption");
+  var nInput = document.getElementById("nInput");
+  var speedSel = document.getElementById("speed");
+  var solveBtn = document.getElementById("solveBtn");
+  var statusDot = document.getElementById("statusDot");
+  var statusText = document.getElementById("statusText");
+  var mNodes = document.getElementById("mNodes");
+  var mBacktracks = document.getElementById("mBacktracks");
+  var mElapsed = document.getElementById("mElapsed");
+  var mPlaced = document.getElementById("mPlaced");
+  var feedEl = document.getElementById("feed");
+
+  var FEED_MAX = 11;
+  var FILE_NAMES = "abcdefghijklmnopqrstuvwxyz";
+  var n = 8;
+  var squares = [];        // squares[row][col] -> element
+  var renderedCols = [];   // renderedCols[row] -> col currently drawn, or -1
+  var queens = [];         // queens[row] -> desired col, or -1 (from event stream)
+  var counters = { nodes: 0, backtracks: 0, elapsed: 0 };
+  var feedLines = [];
+  var queue = [];          // paced event queue
+  var running = false;
+  var subscription = null;
+
+  function setStatus(cls, text) {
+    statusDot.className = "dot" + (cls ? " " + cls : "");
+    statusText.textContent = text;
+  }
+
+  function fileName(c) {
+    return c < FILE_NAMES.length ? FILE_NAMES.charAt(c) : String(c);
+  }
+
+  function buildBoard(size) {
+    n = size;
+    boardEl.innerHTML = "";
+    boardEl.classList.remove("solved", "failed");
+    boardEl.style.gridTemplateColumns = "repeat(" + n + ", 1fr)";
+    boardEl.style.gridTemplateRows = "repeat(" + n + ", 1fr)";
+    ranksEl.innerHTML = "";
+    ranksEl.style.gridTemplateRows = "repeat(" + n + ", 1fr)";
+    filesEl.innerHTML = "";
+    filesEl.style.display = "grid";
+    filesEl.style.gridTemplateColumns = "repeat(" + n + ", 1fr)";
+    squares = [];
+    renderedCols = [];
+    queens = [];
+    var showCoords = n <= 20;
+    var glyphPx = Math.max(10, Math.floor((boardEl.clientWidth || 520) / n * 0.72));
+    for (var r = 0; r < n; r++) {
+      squares.push([]);
+      renderedCols.push(-1);
+      queens.push(-1);
+      var rank = document.createElement("span");
+      rank.textContent = showCoords ? String(n - r) : "";
+      ranksEl.appendChild(rank);
+      for (var c = 0; c < n; c++) {
+        var sq = document.createElement("div");
+        sq.className = "sq " + ((r + c) % 2 === 0 ? "l" : "d");
+        var g = document.createElement("span");
+        g.className = "glyph";
+        g.style.fontSize = glyphPx + "px";
+        g.textContent = "♛";
+        sq.appendChild(g);
+        boardEl.appendChild(sq);
+        squares[r].push(sq);
+      }
+    }
+    for (var f = 0; f < n; f++) {
+      var fl = document.createElement("span");
+      fl.textContent = showCoords ? fileName(f) : "";
+      filesEl.appendChild(fl);
+    }
+  }
+
+  function rowOf(name) {
+    // Variables are named Q0..Q{n-1}, one per row.
+    return name && name.charAt(0) === "Q" ? parseInt(name.slice(1), 10) : NaN;
+  }
+
+  function pushFeed(cls, text) {
+    feedLines.push({ cls: cls, text: text });
+    if (feedLines.length > FEED_MAX) feedLines.shift();
+  }
+
+  function applyEvent(m) {
+    counters.nodes = m.nodesExplored;
+    counters.backtracks = m.backtracks;
+    counters.elapsed = m.elapsedTimeMs;
+    var d = m.data || {};
+    switch (m.type) {
+      case "STARTED":
+        pushFeed("", "Search started: " + d.numVariables + " variables, " + d.numConstraints + " constraints");
+        break;
+      case "VALUE_ASSIGNED": {
+        var r = rowOf(d.variable);
+        var col = parseInt(d.value, 10);
+        if (!isNaN(r)) queens[r] = col;
+        pushFeed("assign", (isNaN(r) ? d.variable : "Q" + r) + " → <b>" + fileName(col) + (isNaN(r) ? "" : (n - r)) + "</b> (depth " + d.depth + ")");
+        break;
+      }
+      case "BACKTRACK": {
+        var rb = rowOf(d.variable);
+        if (!isNaN(rb)) queens[rb] = -1;
+        pushFeed("bt", "Backtrack " + d.variable + " (depth " + d.depth + ")");
+        break;
+      }
+      case "PROGRESS":
+        // Authoritative snapshot of the partial assignment at this point in the stream.
+        if (d.assignments) {
+          for (var i = 0; i < n; i++) queens[i] = -1;
+          Object.keys(d.assignments).forEach(function (k) {
+            var rr = rowOf(k);
+            if (!isNaN(rr)) queens[rr] = parseInt(d.assignments[k], 10);
+          });
+        }
+        break;
+      case "SOLUTION_FOUND":
+        pushFeed("sol", "Solution " + d.solutionNumber + " found");
+        break;
+      case "COMPLETED":
+        running = false;
+        if (d.satisfiable) {
+          boardEl.classList.add("solved");
+          setStatus("ok", "Solved in " + m.elapsedTimeMs + " ms");
+          captionEl.innerHTML = "<b class=\"ok\">Solved.</b> " + m.nodesExplored + " nodes and " + m.backtracks + " backtracks in " + m.elapsedTimeMs + " ms";
+          pushFeed("sol", "Completed: satisfiable in " + m.elapsedTimeMs + " ms");
+        } else {
+          boardEl.classList.add("failed");
+          setStatus("bad", "Unsatisfiable for n=" + n);
+          captionEl.innerHTML = "<b class=\"no\">Unsatisfiable.</b> No arrangement of " + n + " queens exists";
+          pushFeed("bt", "Completed: unsatisfiable");
+        }
+        solveBtn.disabled = false;
+        break;
+    }
+  }
+
+  function render() {
+    for (var r = 0; r < n; r++) {
+      if (renderedCols[r] !== queens[r]) {
+        if (renderedCols[r] >= 0) squares[r][renderedCols[r]].classList.remove("q");
+        if (queens[r] >= 0) squares[r][queens[r]].classList.add("q");
+        renderedCols[r] = queens[r];
+      }
+    }
+    mNodes.textContent = counters.nodes.toLocaleString();
+    mBacktracks.textContent = counters.backtracks.toLocaleString();
+    mElapsed.textContent = counters.elapsed.toLocaleString();
+    var placed = 0;
+    for (var i = 0; i < n; i++) if (queens[i] >= 0) placed++;
+    mPlaced.textContent = placed + " / " + n;
+    feedEl.innerHTML = feedLines.map(function (l) {
+      return '<div class="' + l.cls + '">' + l.text + "</div>";
+    }).join("");
+  }
+
+  function tick() {
+    // Pace playback so sub-millisecond solves are still watchable.
+    var perSec = parseInt(speedSel.value, 10);
+    var budget = perSec === 0 ? Infinity : Math.max(1, Math.round(perSec / 60));
+    // Never fall hopelessly behind a heavy event stream.
+    if (queue.length > 3000) budget = Math.max(budget, Math.floor(queue.length / 300));
+    var steps = 0;
+    while (queue.length > 0 && steps < budget) {
+      var m = queue.shift();
+      applyEvent(m);
+      if (m.type === "VALUE_ASSIGNED" || m.type === "BACKTRACK") steps++;
+    }
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  var brokerURL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/solver";
+  var client = new StompJs.Client({ brokerURL: brokerURL, reconnectDelay: 2000 });
+
+  client.onConnect = function () {
+    setStatus("", "Connected");
+    solveBtn.disabled = false;
+  };
+  client.onWebSocketClose = function () {
+    if (!running) setStatus("bad", "Disconnected; retrying…");
+    solveBtn.disabled = true;
+  };
+  client.activate();
+
+  solveBtn.addEventListener("click", function () {
+    var size = Math.min(30, Math.max(1, parseInt(nInput.value, 10) || 8));
+    nInput.value = size;
+    buildBoard(size);
+    counters = { nodes: 0, backtracks: 0, elapsed: 0 };
+    feedLines = [];
+    queue = [];
+    running = true;
+    solveBtn.disabled = true;
+    setStatus("live", "Searching…");
+    captionEl.textContent = "One queen per row; columns are the decision variables";
+
+    if (subscription) subscription.unsubscribe();
+    var sessionId = "viz-" + Math.random().toString(36).slice(2, 10);
+    subscription = client.subscribe("/topic/solver/" + sessionId, function (frame) {
+      queue.push(JSON.parse(frame.body));
+    });
+    // Give the broker a beat to register the subscription before the solve starts.
+    setTimeout(function () {
+      client.publish({
+        destination: "/app/solve",
+        body: JSON.stringify({ sessionId: sessionId, n: size, timeoutMs: 60000 })
+      });
+    }, 120);
+  });
+
+  buildBoard(8);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

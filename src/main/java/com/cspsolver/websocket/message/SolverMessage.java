@@ -119,6 +119,23 @@ public record SolverMessage(
         );
     }
 
+    public static SolverMessage progress(String sessionId, Map<String, Object> assignments,
+                                          SolverMetrics.Snapshot metrics) {
+        return new SolverMessage(
+                MessageType.PROGRESS,
+                sessionId,
+                Instant.now().toEpochMilli(),
+                metrics.nodesExplored(),
+                metrics.backtracks(),
+                metrics.elapsedTimeMs(),
+                Map.of(
+                        "assignments", assignments,
+                        "constraintChecks", metrics.constraintChecks(),
+                        "domainReductions", metrics.domainReductions()
+                )
+        );
+    }
+
     public static SolverMessage completed(String sessionId, boolean satisfiable,
                                            SolverMetrics.Snapshot metrics) {
         return new SolverMessage(

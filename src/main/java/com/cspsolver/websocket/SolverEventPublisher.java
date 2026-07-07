@@ -3,6 +3,8 @@ package com.cspsolver.websocket;
 import com.cspsolver.core.model.Variable;
 import com.cspsolver.solver.metrics.SolverMetrics;
 
+import java.util.Map;
+
 /**
  * Interface for publishing solver events for real-time updates.
  * Implementations can send events via WebSocket or other mechanisms.
@@ -43,6 +45,16 @@ public interface SolverEventPublisher {
      * Called periodically to report progress.
      */
     void onProgress(String sessionId, SolverMetrics.Snapshot metrics);
+
+    /**
+     * Called periodically during search with the current partial assignment,
+     * so subscribers can render the live search state. The default
+     * implementation drops the assignments and delegates to
+     * {@link #onProgress(String, SolverMetrics.Snapshot)}.
+     */
+    default void onProgress(String sessionId, Map<String, Object> assignments, SolverMetrics.Snapshot metrics) {
+        onProgress(sessionId, metrics);
+    }
 
     /**
      * Returns the session ID for this publisher.
