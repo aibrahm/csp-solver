@@ -1,27 +1,48 @@
 # CSP Solver
 
-A production-grade Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot microservice. All algorithms are implemented from scratch without external CSP libraries.
+[![CI](https://github.com/AbdelRahm4n/csp-solver/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdelRahm4n/csp-solver/actions/workflows/ci.yml)
+![Java](https://img.shields.io/badge/Java-21-orange)
+![Tests](https://img.shields.io/badge/tests-55%20passing-brightgreen)
+
+A Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot microservice. All algorithms are implemented from scratch without external CSP libraries.
+
+## Demo
+
+![Live search visualization](docs/screenshots/nqueens-live.gif)
+
+Start the app and open [http://localhost:8080/visualize.html](http://localhost:8080/visualize.html) to watch the backtracking search solve N-Queens live: queens appear and retract as the solver assigns and backtracks, with node and backtrack counters streaming over the WebSocket.
 
 ## Features
 
-- **Backtracking Search** with configurable heuristics
+- **Backtracking Search** with a generic constraint model and pluggable heuristics
+- **Forward Checking** propagation during search, with **trailing-based rollback**
 - **Arc Consistency (AC-3)** preprocessing for domain reduction
-- **Forward Checking** propagation during search
-- **Variable Ordering Heuristics**: MRV, Degree, Dom/WDeg, MRV+Degree
-- **Value Ordering Heuristics**: LCV (Least Constraining Value)
-- **Built-in Problems**: N-Queens, Sudoku, Graph Coloring, Map Coloring, Cryptarithmetic
-- **WebSocket Support** for real-time solving progress
+- **Variable Ordering Heuristics**: MRV, Degree, MRV+Degree, Dom/WDeg (conflict-directed, learned weights)
+- **BitSet-backed domains** with O(1) membership and cheap checkpoint/rollback
+- **Built-in Problems (REST endpoints)**: N-Queens, Sudoku, Graph Coloring
+- **Min-conflicts local search** path for large N-Queens
+- **WebSocket streaming** of live search progress
 - **REST API** with OpenAPI/Swagger documentation
 - **Docker Support** for containerized deployment
 
 ## Performance
 
-| Problem | Time |
-|---------|------|
-| 8-Queens | < 1ms |
-| 100-Queens | < 5ms |
-| 1000-Queens | < 100ms |
-| Sudoku (hard) | < 50ms |
+The solver runs two strategies for two regimes.
+
+**Systematic backtracking** (complete search: forward checking + MRV/Degree, BitSet domains, trailing rollback). Measured on this machine, best of several runs:
+
+| Problem | Time | Search nodes |
+|---------|------|--------------|
+| 8-Queens | < 1ms | 75 |
+| 100-Queens | ~15ms | 185 |
+| 200-Queens | ~8s | ~640,000 |
+| Sudoku (hard) | ~65ms | ~8,700 |
+
+Backtracking N-Queens is instance-sensitive: some sizes (100, 1000) fall into a solution on the first greedy descent, while others (200, 500) thrash under natural value ordering. Roughly N <= ~150 is comfortable; 500 exceeds the practical ceiling for systematic search and is the regime the local-search path serves.
+
+The trailing rollback (only the domains a node actually mutates are snapshotted and restored, rather than copying the full domain map per node) roughly halves per-node cost on rollback-heavy searches: 100-Queens 50ms to 22ms and 200-Queens 16.4s to 8.1s on the identical search tree.
+
+**Min-conflicts local search** (used for large N-Queens, N >= 50, via the REST endpoint). This places 1000 queens in ~15ms. It is incomplete: it cannot prove unsatisfiability or enumerate all solutions, which is why the systematic solver remains the default for small N and exact queries.
 
 ## Quick Start
 
@@ -67,6 +88,7 @@ Interactive API documentation is available at:
 | POST | `/api/v1/problems/nqueens` | Solve N-Queens problem |
 | GET | `/api/v1/problems/nqueens/{n}` | Quick solve N-Queens |
 | POST | `/api/v1/problems/sudoku` | Solve Sudoku puzzle |
+| POST | `/api/v1/problems/graph-coloring` | Solve graph k-coloring |
 
 #### Benchmarks
 
@@ -121,14 +143,28 @@ curl -X POST http://localhost:8080/api/v1/problems/sudoku \
   }'
 ```
 
+#### Solve Graph Coloring
+
+Nodes are named; edges are pairs of node indices. Returns `UNSATISFIABLE` when the graph is not k-colorable (for example a triangle with two colors).
+
+```bash
+curl -X POST http://localhost:8080/api/v1/problems/graph-coloring \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nodes": ["A", "B", "C"],
+    "edges": [[0, 1], [1, 2], [2, 0]],
+    "numColors": 3
+  }'
+```
+
 ## Algorithms
 
 ### Backtracking Search
 
 The core solver uses depth-first backtracking search with:
-- **Checkpoint/Rollback**: Efficient state restoration using domain checkpoints
-- **Constraint Propagation**: Forward checking removes inconsistent values early
-- **Heuristic Ordering**: Smart variable and value selection reduces search space
+- **Trailing rollback**: each search node snapshots only the domains it mutates and restores exactly those on backtrack, instead of copying the whole domain map per node. Domains are BitSet-backed with a cheap checkpoint/rollback.
+- **Constraint propagation**: forward checking removes inconsistent values from future domains after each assignment and detects domain wipeouts early.
+- **Heuristic ordering**: variable selection narrows the search tree; the search is complete (it can prove unsatisfiability and enumerate multiple solutions).
 
 ### Variable Ordering Heuristics
 
@@ -148,13 +184,17 @@ Before search begins, AC-3 enforces arc consistency:
 
 ### Min-Conflicts (for large N-Queens)
 
-For N >= 50, the solver uses the min-conflicts local search algorithm:
+The N-Queens endpoint switches to min-conflicts local search for N >= 50:
 1. Initialize with a greedy assignment
 2. Pick a conflicted variable
 3. Move to value with minimum conflicts
 4. Repeat until solution or max iterations
 
+This path is fast but incomplete: it cannot prove unsatisfiability or return all solutions.
+
 ## Built-in Problems
+
+Exposed over REST:
 
 ### N-Queens
 Place N queens on an NxN chessboard so no two queens attack each other.
@@ -165,24 +205,24 @@ Fill a 9x9 grid so each row, column, and 3x3 box contains digits 1-9.
 ### Graph Coloring
 Color nodes of a graph with k colors so no adjacent nodes share a color.
 
-### Map Coloring
-Color regions of a map so no adjacent regions share a color.
-
-### Cryptarithmetic
-Solve puzzles like SEND + MORE = MONEY where letters represent digits.
+The `problems` package also contains map-coloring and cryptarithmetic models built on the same constraint framework; these are library-only and not currently exposed as endpoints.
 
 ## WebSocket
 
-Real-time solving progress is available via WebSocket:
+Live search progress is streamed over STOMP. Publish a solve command to `/app/solve` with a `sessionId`, then subscribe to `/topic/solver/{sessionId}` to receive per-step events (variable selection, value assignment, backtracks, solutions, completion). N-Queens is used as the streamed problem because its systematic search produces a rich event stream.
+
+The solver also publishes throttled `PROGRESS` events (at most ~30 per second) carrying the current partial assignment as a `{variable: value}` map plus node and backtrack counts, so a client can render live board state without replaying every per-node event. A ready-made client ships with the app: run it and open [http://localhost:8080/visualize.html](http://localhost:8080/visualize.html) for a live chessboard visualization of the search.
 
 ```javascript
 const socket = new SockJS('/ws/solver');
 const stompClient = Stomp.over(socket);
 
 stompClient.connect({}, () => {
-  stompClient.subscribe('/topic/solver/progress', (message) => {
+  const sessionId = 'demo-1';
+  stompClient.subscribe('/topic/solver/' + sessionId, (message) => {
     console.log('Progress:', JSON.parse(message.body));
   });
+  stompClient.send('/app/solve', {}, JSON.stringify({ sessionId, n: 12 }));
 });
 ```
 
