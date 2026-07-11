@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/aibrahm/csp-solver/actions/workflows/ci.yml/badge.svg)](https://github.com/aibrahm/csp-solver/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Tests](https://img.shields.io/badge/tests-55%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-61%20passing-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 A Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot microservice. All algorithms are implemented from scratch without external CSP libraries.
@@ -22,7 +22,7 @@ Start the app and open [http://localhost:8080/visualize.html](http://localhost:8
 - **Arc Consistency (AC-3)** preprocessing for domain reduction
 - **Variable Ordering Heuristics**: MRV, Degree, MRV+Degree, Dom/WDeg (conflict-directed, learned weights)
 - **BitSet-backed domains** with O(1) membership and cheap checkpoint/rollback
-- **Built-in Problems (REST endpoints)**: N-Queens, Sudoku, Graph Coloring
+- **Built-in Problems (REST endpoints)**: N-Queens, Sudoku, Graph Coloring, Cryptarithmetic
 - **Min-conflicts local search** path for large N-Queens
 - **WebSocket streaming** of live search progress
 - **REST API** with OpenAPI/Swagger documentation
@@ -92,6 +92,7 @@ Interactive API documentation is available at:
 | GET | `/api/v1/problems/nqueens/{n}` | Quick solve N-Queens |
 | POST | `/api/v1/problems/sudoku` | Solve Sudoku puzzle |
 | POST | `/api/v1/problems/graph-coloring` | Solve graph k-coloring |
+| POST | `/api/v1/problems/cryptarithmetic` | Solve a cryptarithmetic puzzle (e.g. SEND+MORE=MONEY) |
 
 #### Benchmarks
 
@@ -208,7 +209,8 @@ Fill a 9x9 grid so each row, column, and 3x3 box contains digits 1-9.
 ### Graph Coloring
 Color nodes of a graph with k colors so no adjacent nodes share a color.
 
-The `problems` package also contains map-coloring and cryptarithmetic models built on the same constraint framework; these are library-only and not currently exposed as endpoints.
+### Cryptarithmetic
+Assign distinct digits to letters so an equation like SEND + MORE = MONEY holds. Leading letters are restricted to 1-9, and the solver verifies every complete assignment against all constraints, so SEND+MORE=MONEY returns exactly its unique solution (9567 + 1085 = 10652).
 
 ## WebSocket
 
