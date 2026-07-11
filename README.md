@@ -1,8 +1,9 @@
 # CSP Solver
 
-[![CI](https://github.com/AbdelRahm4n/csp-solver/actions/workflows/ci.yml/badge.svg)](https://github.com/AbdelRahm4n/csp-solver/actions/workflows/ci.yml)
+[![CI](https://github.com/aibrahm/csp-solver/actions/workflows/ci.yml/badge.svg)](https://github.com/aibrahm/csp-solver/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Tests](https://img.shields.io/badge/tests-55%20passing-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
 A Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot microservice. All algorithms are implemented from scratch without external CSP libraries.
 
@@ -11,6 +12,8 @@ A Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot micr
 ![Live search visualization](docs/screenshots/nqueens-live.gif)
 
 Start the app and open [http://localhost:8080/visualize.html](http://localhost:8080/visualize.html) to watch the backtracking search solve N-Queens live: queens appear and retract as the solver assigns and backtracks, with node and backtrack counters streaming over the WebSocket.
+
+![Solved N-Queens board](docs/screenshots/nqueens-solved.png)
 
 ## Features
 
@@ -311,4 +314,4 @@ curl http://localhost:8080/actuator/health
 
 ## License
 
-MIT License
+MIT License. See [LICENSE](LICENSE) for the full text.
