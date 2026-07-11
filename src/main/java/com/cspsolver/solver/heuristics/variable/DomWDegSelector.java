@@ -80,7 +80,10 @@ public class DomWDegSelector<T> implements VariableSelector<T> {
 
     @Override
     public void recordFailure(Variable<T> variable, Constraint<T> constraint) {
-        constraintWeights.merge(constraint, 1.0, Double::sum);
+        // Start from the initial weight so the first recorded failure raises
+        // the weight above the default used for unseen constraints.
+        double current = constraintWeights.getOrDefault(constraint, INITIAL_WEIGHT);
+        constraintWeights.put(constraint, current + 1.0);
     }
 
     @Override

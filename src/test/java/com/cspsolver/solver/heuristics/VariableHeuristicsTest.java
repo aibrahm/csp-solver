@@ -64,12 +64,14 @@ class VariableHeuristicsTest {
 
         double before = selector.getWeight(cB);
         selector.recordFailure(b, cB);
+        assertEquals(2.0, selector.getWeight(cB),
+                "The first recorded failure must raise the weight above the default");
         selector.recordFailure(b, cB);
         selector.recordFailure(b, cB);
         double after = selector.getWeight(cB);
 
         assertTrue(after > before, "Each failure increments the constraint weight");
-        assertEquals(3.0, after, "Three failures accumulate onto the constraint weight");
+        assertEquals(4.0, after, "Three failures on top of the initial weight of 1.0 give 4.0");
         assertEquals(b, selector.select(unassigned, domains, csp, csp.createEmptyAssignment()),
                 "The higher weighted degree should shift selection to B");
     }
