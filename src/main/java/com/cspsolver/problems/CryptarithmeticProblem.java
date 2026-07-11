@@ -45,20 +45,25 @@ public class CryptarithmeticProblem implements ProblemFactory<Integer> {
         for (char c : word2.toCharArray()) letters.add(c);
         for (char c : result.toCharArray()) letters.add(c);
 
+        // Leading letters cannot be 0 - enforced by restricting their domains
+        Set<Character> leadingLetters = new HashSet<>();
+        leadingLetters.add(word1.charAt(0));
+        leadingLetters.add(word2.charAt(0));
+        leadingLetters.add(result.charAt(0));
+
         // Create variables for each letter
         Map<Character, Variable<Integer>> varMap = new HashMap<>();
         for (char letter : letters) {
-            builder.addVariable(String.valueOf(letter), Domain.range(0, 9));
+            Domain<Integer> domain = leadingLetters.contains(letter)
+                    ? Domain.range(1, 9)
+                    : Domain.range(0, 9);
+            builder.addVariable(String.valueOf(letter), domain);
             varMap.put(letter, builder.getVariable(String.valueOf(letter)));
         }
 
         // AllDifferent constraint
         List<Variable<Integer>> allVars = new ArrayList<>(varMap.values());
         builder.addConstraint(new AllDifferent<>(allVars, "AllDifferent"));
-
-        // Leading letters cannot be 0 - handled via domain restriction
-        // Note: We'll add these as unary constraints by reducing domains
-        // For simplicity, we'll rely on the solver to find valid solutions
 
         // Build linear constraint: word1 + word2 = result
         // Collect coefficients for each letter based on place value

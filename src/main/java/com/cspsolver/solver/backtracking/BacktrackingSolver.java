@@ -151,6 +151,12 @@ public class BacktrackingSolver<T> implements Solver<T> {
 
         // Check if complete
         if (assignment.isComplete()) {
+            // Propagation alone does not enforce constraints that expose no
+            // arcs (e.g. LinearConstraint, TableConstraint under MAC), so a
+            // complete assignment must still pass every satisfaction check.
+            if (!satisfiesAllConstraints(assignment, csp)) {
+                return false;
+            }
             solutions.add(assignment.copy());
             metrics.incrementSolutionsFound();
 
@@ -243,6 +249,19 @@ public class BacktrackingSolver<T> implements Solver<T> {
         }
 
         return false;
+    }
+
+    /**
+     * Checks a complete assignment against every constraint in the CSP.
+     */
+    private boolean satisfiesAllConstraints(Assignment<T> assignment, CSP<T> csp) {
+        for (Constraint<T> constraint : csp.getConstraints()) {
+            metrics.addConstraintChecks(1);
+            if (!constraint.isSatisfied(assignment)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
