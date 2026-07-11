@@ -80,40 +80,6 @@ public abstract class BinaryConstraint<T> implements Constraint<T> {
     }
 
     @Override
-    public boolean propagate(Variable<T> assignedVar, Map<Variable<T>, Domain<T>> domains,
-                             Assignment<T> assignment) {
-        if (!scope.contains(assignedVar)) {
-            return false;
-        }
-
-        Variable<T> otherVar = assignedVar.equals(var1) ? var2 : var1;
-
-        // If other variable is already assigned, no propagation needed
-        if (assignment.isAssigned(otherVar)) {
-            return false;
-        }
-
-        T assignedValue = assignment.getValue(assignedVar);
-        Domain<T> otherDomain = domains.get(otherVar);
-        boolean changed = false;
-
-        // Remove inconsistent values from other variable's domain
-        Iterator<T> it = otherDomain.iterator();
-        while (it.hasNext()) {
-            T otherValue = it.next();
-            boolean consistent = assignedVar.equals(var1) ?
-                    check(assignedValue, otherValue) :
-                    check(otherValue, assignedValue);
-            if (!consistent) {
-                it.remove();
-                changed = true;
-            }
-        }
-
-        return changed;
-    }
-
-    @Override
     public List<Arc<T>> getArcs() {
         return List.of(
                 new Arc<>(var1, var2, this),

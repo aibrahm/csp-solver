@@ -171,32 +171,6 @@ public class LinearConstraint extends GlobalConstraint<Integer> {
     }
 
     @Override
-    public boolean propagate(Variable<Integer> assignedVar, Map<Variable<Integer>, Domain<Integer>> domains,
-                             Assignment<Integer> assignment) {
-        // Bounds propagation
-        boolean changed = false;
-
-        for (int i = 0; i < scope.size(); i++) {
-            Variable<Integer> var = scope.get(i);
-            if (assignment.isAssigned(var)) continue;
-
-            Domain<Integer> domain = domains.get(var);
-            if (domain == null) continue;
-
-            Iterator<Integer> it = domain.iterator();
-            while (it.hasNext()) {
-                Integer val = it.next();
-                if (!isConsistentWith(var, val, assignment)) {
-                    it.remove();
-                    changed = true;
-                }
-            }
-        }
-
-        return changed;
-    }
-
-    @Override
     public List<Arc<Integer>> getArcs() {
         // Linear constraints don't decompose well into binary arcs
         // Return empty list - propagation handles everything

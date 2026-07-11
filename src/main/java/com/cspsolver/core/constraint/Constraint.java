@@ -63,17 +63,6 @@ public interface Constraint<T> {
     boolean isConsistentWith(Variable<T> variable, T value, Assignment<T> assignment);
 
     /**
-     * Propagates the constraint to reduce domains.
-     * Called after an assignment is made.
-     *
-     * @param assignedVar the variable that was just assigned
-     * @param domains     the current domains (may be modified)
-     * @param assignment  the current assignment
-     * @return true if any domain was reduced
-     */
-    boolean propagate(Variable<T> assignedVar, Map<Variable<T>, Domain<T>> domains, Assignment<T> assignment);
-
-    /**
      * Returns all arcs for this constraint (for AC-3).
      * An arc (Xi, Xj) represents a directed constraint from Xi to Xj.
      */

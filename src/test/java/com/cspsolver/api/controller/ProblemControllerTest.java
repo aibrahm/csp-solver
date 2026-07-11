@@ -25,10 +25,11 @@ class ProblemControllerTest {
     void testListProblems() throws Exception {
         mockMvc.perform(get("/api/v1/problems"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[0].name", is("nqueens")))
                 .andExpect(jsonPath("$[1].name", is("sudoku")))
-                .andExpect(jsonPath("$[2].name", is("graph-coloring")));
+                .andExpect(jsonPath("$[2].name", is("graph-coloring")))
+                .andExpect(jsonPath("$[3].name", is("cryptarithmetic")));
     }
 
     @Test
@@ -189,6 +190,62 @@ class ProblemControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status", is("SATISFIABLE")))
                 .andExpect(jsonPath("$.satisfiable", is(true)));
+    }
+
+    @Test
+    void testSolveNQueensQuick_InvalidN_TooLarge() throws Exception {
+        // The GET path builds the request by hand, so it must enforce the
+        // same bounds as bean validation on the POST path.
+        mockMvc.perform(get("/api/v1/problems/nqueens/999999"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testSolveNQueensQuick_InvalidN_TooSmall() throws Exception {
+        mockMvc.perform(get("/api/v1/problems/nqueens/0"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testSolveCryptarithmetic_SendMoreMoney() throws Exception {
+        String request = """
+                {
+                    "word1": "SEND",
+                    "word2": "MORE",
+                    "result": "MONEY"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/problems/cryptarithmetic")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("SATISFIABLE")))
+                .andExpect(jsonPath("$.satisfiable", is(true)))
+                .andExpect(jsonPath("$.solutions[0].S", is(9)))
+                .andExpect(jsonPath("$.solutions[0].E", is(5)))
+                .andExpect(jsonPath("$.solutions[0].N", is(6)))
+                .andExpect(jsonPath("$.solutions[0].D", is(7)))
+                .andExpect(jsonPath("$.solutions[0].M", is(1)))
+                .andExpect(jsonPath("$.solutions[0].O", is(0)))
+                .andExpect(jsonPath("$.solutions[0].R", is(8)))
+                .andExpect(jsonPath("$.solutions[0].Y", is(2)));
+    }
+
+    @Test
+    void testSolveCryptarithmetic_InvalidWord() throws Exception {
+        String request = """
+                {
+                    "word1": "S3ND",
+                    "word2": "MORE",
+                    "result": "MONEY"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/problems/cryptarithmetic")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

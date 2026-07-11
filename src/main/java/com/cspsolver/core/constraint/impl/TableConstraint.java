@@ -205,35 +205,6 @@ public class TableConstraint<T> extends GlobalConstraint<T> {
     }
 
     @Override
-    public boolean propagate(Variable<T> assignedVar, Map<Variable<T>, Domain<T>> domains,
-                             Assignment<T> assignment) {
-        if (!allowed) {
-            return false; // Limited propagation for disallowed tuples
-        }
-
-        boolean changed = false;
-
-        for (int i = 0; i < scope.size(); i++) {
-            Variable<T> var = scope.get(i);
-            if (assignment.isAssigned(var)) continue;
-
-            Domain<T> domain = domains.get(var);
-            if (domain == null) continue;
-
-            Iterator<T> it = domain.iterator();
-            while (it.hasNext()) {
-                T value = it.next();
-                if (!isConsistentWith(var, value, assignment)) {
-                    it.remove();
-                    changed = true;
-                }
-            }
-        }
-
-        return changed;
-    }
-
-    @Override
     public boolean revise(Variable<T> x, Variable<T> y, Map<Variable<T>, Domain<T>> domains) {
         if (!allowed) {
             return false;

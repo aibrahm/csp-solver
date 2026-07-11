@@ -1,5 +1,6 @@
 package com.cspsolver.api.controller;
 
+import com.cspsolver.api.dto.request.CryptarithmeticRequest;
 import com.cspsolver.api.dto.request.GraphColoringRequest;
 import com.cspsolver.api.dto.request.NQueensRequest;
 import com.cspsolver.api.dto.request.SudokuRequest;
@@ -8,6 +9,7 @@ import com.cspsolver.core.model.Assignment;
 import com.cspsolver.core.model.CSP;
 import com.cspsolver.core.model.Variable;
 import com.cspsolver.core.model.Domain;
+import com.cspsolver.problems.CryptarithmeticProblem;
 import com.cspsolver.problems.GraphColoringProblem;
 import com.cspsolver.problems.NQueensMinConflicts;
 import com.cspsolver.problems.NQueensProblem;
@@ -197,6 +199,35 @@ public class ProblemController {
                 assignmentToMap(assignment, csp.getVariables())));
     }
 
+    @PostMapping("/cryptarithmetic")
+    @Operation(summary = "Solve cryptarithmetic puzzle",
+            description = "Assign a distinct digit to every letter so that word1 + word2 = result. " +
+                    "Leading letters cannot be zero. Example: SEND + MORE = MONEY.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Puzzle solved (satisfiable or proven unsolvable)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = SolveResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request parameters",
+                    content = @Content(mediaType = "application/json"))
+    })
+    public ResponseEntity<SolveResponse> solveCryptarithmetic(@Valid @RequestBody CryptarithmeticRequest request) {
+        CryptarithmeticProblem problem = new CryptarithmeticProblem(
+                request.word1(), request.word2(), request.result());
+        CSP<Integer> csp = problem.create();
+
+        SolverConfiguration<Integer> config = SolverConfiguration.<Integer>builder()
+                .withMRVDegree()
+                .withForwardChecking()
+                .withAC3Preprocessing(true)
+                .withTimeout(request.timeoutMs())
+                .build();
+
+        BacktrackingSolver<Integer> solver = new BacktrackingSolver<>(config);
+        SolverResult<Integer> result = solver.solve(csp);
+
+        return ResponseEntity.ok(SolveResponse.from(result, assignment ->
+                assignmentToMap(assignment, csp.getVariables())));
+    }
+
     @GetMapping("/nqueens/{n}")
     @Operation(summary = "Solve N-Queens with default settings",
             description = "Quick solve for N-Queens with optimized default configuration (MRV+Degree heuristic, AC-3 preprocessing)")
@@ -209,6 +240,11 @@ public class ProblemController {
     public ResponseEntity<SolveResponse> solveNQueensQuick(
             @Parameter(description = "Board size (1-10000)", example = "8", required = true)
             @PathVariable int n) {
+        // Bean validation does not run on a hand-built request, so enforce
+        // the same bounds as NQueensRequest here.
+        if (n < 1 || n > 10000) {
+            throw new IllegalArgumentException("N must be between 1 and 10000");
+        }
         NQueensRequest request = new NQueensRequest(n, 60000L, 1, "MRV_DEGREE", true);
         return solveNQueens(request);
     }
@@ -246,6 +282,17 @@ public class ProblemController {
                                 "nodes", "List of node names",
                                 "edges", "Undirected edges as pairs of node indices",
                                 "numColors", "Number of available colors",
+                                "timeoutMs", "Solving timeout in milliseconds"
+                        )
+                ),
+                Map.of(
+                        "name", "cryptarithmetic",
+                        "description", "Cryptarithmetic puzzle (word1 + word2 = result)",
+                        "endpoint", "/api/v1/problems/cryptarithmetic",
+                        "parameters", Map.of(
+                                "word1", "First addend (letters only)",
+                                "word2", "Second addend (letters only)",
+                                "result", "Sum (letters only)",
                                 "timeoutMs", "Solving timeout in milliseconds"
                         )
                 )

@@ -61,29 +61,6 @@ public class AllDifferent<T> extends GlobalConstraint<T> {
     }
 
     @Override
-    public boolean propagate(Variable<T> assignedVar, Map<Variable<T>, Domain<T>> domains,
-                             Assignment<T> assignment) {
-        if (!scope.contains(assignedVar)) {
-            return false;
-        }
-
-        T assignedValue = assignment.getValue(assignedVar);
-        boolean changed = false;
-
-        // Remove the assigned value from all other variables' domains
-        for (Variable<T> other : scope) {
-            if (!other.equals(assignedVar) && !assignment.isAssigned(other)) {
-                Domain<T> otherDomain = domains.get(other);
-                if (otherDomain != null && otherDomain.remove(assignedValue)) {
-                    changed = true;
-                }
-            }
-        }
-
-        return changed;
-    }
-
-    @Override
     public boolean revise(Variable<T> x, Variable<T> y, Map<Variable<T>, Domain<T>> domains) {
         Domain<T> dx = domains.get(x);
         Domain<T> dy = domains.get(y);
