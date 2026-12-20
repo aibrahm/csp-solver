@@ -17,6 +17,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void configureMessageBroker(MessageBrokerRegistry config) {
         // Enable a simple in-memory message broker
         // Clients subscribe to /topic/solver/{sessionId}
+        // The board replays assignments and backtracks in order, through the final result.
+        config.setPreservePublishOrder(true);
         config.enableSimpleBroker("/topic");
 
         // Messages from clients are routed to @MessageMapping methods with this prefix

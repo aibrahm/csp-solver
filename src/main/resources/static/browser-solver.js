@@ -1,0 +1,48 @@
+// Static demo only. Emit the board's assignment and rollback events locally.
+function solveQueens(n) {
+  const start = performance.now();
+  const moves = [];
+  let nodes = 0;
+  let backtracks = 0;
+  function emit(type, data) {
+    moves.push({ type, data, nodesExplored: nodes, backtracks,
+      elapsedTimeMs: Math.round(performance.now() - start) });
+  }
+
+  // A domain is a bit set of available columns. Null marks an assigned row.
+  function search(domains, depth) {
+    if (depth === n) return true;
+    let row = -1;
+    let least = n + 1;
+    for (let i = 0; i < n; i++) {
+      if (domains[i] === null) continue;
+      let count = 0;
+      for (let bits = domains[i]; bits; bits &= bits - 1) count++;
+      if (!count) return false;
+      if (count < least) {
+        row = i;
+        least = count;
+      }
+    }
+    const variable = 'Q' + row;
+    for (let options = domains[row]; options; options &= options - 1) {
+      const bit = options & -options;
+      const value = 31 - Math.clz32(bit);
+      nodes++;
+      emit('VALUE_ASSIGNED', { variable, value, depth });
+      const next = domains.map((mask, other) => {
+        if (other === row || mask === null) return null;
+        const distance = Math.abs(other - row);
+        return mask & ~(bit | (bit << distance) | (bit >>> distance));
+      });
+      if (search(next, depth + 1)) return true;
+      backtracks++;
+      emit('BACKTRACK', { variable, depth });
+    }
+    return false;
+  }
+
+  const satisfiable = search(Array(n).fill((1 << n) - 1), 0);
+  emit('COMPLETED', { satisfiable });
+  return moves;
+}

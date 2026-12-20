@@ -9,9 +9,13 @@ A Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot micr
 
 ## Demo
 
+[Try the N-Queens board in your browser](https://abdelrahmanibrm.com/csp-solver/visualize.html). This standalone demo runs a JavaScript backtracking search with forward checking. To build it locally, run `node scripts/export-demo.mjs` and serve `target/demo` as a static directory.
+
+The screenshots below show the Spring Boot version. It streams assignments and backtracks from the Java solver over WebSocket.
+
 ![Live search visualization](docs/screenshots/nqueens-live.gif)
 
-Start the app and open [http://localhost:8080/visualize.html](http://localhost:8080/visualize.html) to watch the backtracking search solve N-Queens live: queens appear and retract as the solver assigns and backtracks, with node and backtrack counters streaming over the WebSocket.
+Start the app and open [http://localhost:8080/visualize.html](http://localhost:8080/visualize.html) to watch the Java solver work through a board of your choice.
 
 ![Solved N-Queens board](docs/screenshots/nqueens-solved.png)
 
