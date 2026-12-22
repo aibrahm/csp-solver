@@ -25,6 +25,19 @@
   var feedLines = [];
   var queue = [];          // paced event queue
   var running = false;
+  var paused = false;
+  var frame = 0;
+  var lastTime = 0;
+  var credit = 0;
+
+  function playback(active) {
+    running = active;
+    paused = false;
+    nInput.disabled = active;
+    solveBtn.textContent = active ? "Pause" : "Solve";
+    credit = 0;
+    lastTime = 0;
+  }
   var subscription = null;
 
   function setStatus(cls, text) {
@@ -122,7 +135,7 @@
         pushFeed("sol", "Solution " + d.solutionNumber + " found");
         break;
       case "COMPLETED":
-        running = false;
+        playback(false);
         if (d.satisfiable) {
           boardEl.classList.add("solved");
           setStatus("ok", "Solved");
@@ -159,21 +172,28 @@
     feedEl.scrollTop = feedEl.scrollHeight;
   }
 
-  function tick() {
-    // Pace playback so sub-millisecond solves are still watchable.
-    var perSec = parseInt(speedSel.value, 10);
-    var budget = perSec === 0 ? Infinity : Math.max(1, Math.round(perSec / 60));
-    // Never fall hopelessly behind a heavy event stream.
-    if (queue.length > 3000) budget = Math.max(budget, Math.floor(queue.length / 300));
-    if (!queue.length) { requestAnimationFrame(tick); return; }
-    var steps = 0;
-    while (queue.length > 0 && steps < budget) {
-      var m = queue.shift();
-      applyEvent(m);
-      if (m.type === "VALUE_ASSIGNED" || m.type === "BACKTRACK") steps++;
+  function schedule() {
+    if (!frame && !paused && queue.length) frame = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    frame = 0;
+    if (paused || !queue.length) return;
+    // Pace moves by elapsed time, including on high refresh rate screens.
+    var rate = Number(speedSel.value);
+    var delta = lastTime ? Math.min(100, now - lastTime) : 0;
+    lastTime = now;
+    credit = rate ? credit + rate * delta / 1000 : queue.length;
+    if (credit >= 1) {
+      while (queue.length && credit >= 1) {
+        var m = queue.shift();
+        applyEvent(m);
+        if (m.type === "VALUE_ASSIGNED" || m.type === "BACKTRACK") credit--;
+      }
+      render();
     }
-    render();
-    requestAnimationFrame(tick);
+    if (!queue.length) lastTime = credit = 0;
+    schedule();
   }
 
   var localSearch = typeof solveQueens === "function";
@@ -189,13 +209,23 @@
       solveBtn.disabled = false;
     };
     client.onWebSocketClose = function () {
-      if (!running) setStatus("bad", "Disconnected; retrying…");
+      queue = [];
+      playback(false);
+      setStatus("bad", "Disconnected; retrying…");
       solveBtn.disabled = true;
     };
     client.activate();
   }
 
   solveBtn.addEventListener("click", function () {
+    if (running) {
+      paused = !paused;
+      solveBtn.textContent = paused ? "Resume" : "Pause";
+      setStatus("live", paused ? "Paused" : "Searching…");
+      lastTime = 0;
+      schedule();
+      return;
+    }
     var size = Math.min(30, Math.max(1, parseInt(nInput.value, 10) || 8));
     nInput.value = size;
     buildBoard(size);
@@ -203,19 +233,20 @@
     feedLines = [];
     queue = [];
     render();
-    running = true;
-    solveBtn.disabled = true;
+    playback(true);
     setStatus("live", "Searching…");
     captionEl.textContent = "";
 
     if (localSearch) {
       queue = solveQueens(size);
+      schedule();
       return;
     }
     if (subscription) subscription.unsubscribe();
     var sessionId = "viz-" + Math.random().toString(36).slice(2, 10);
     subscription = client.subscribe("/topic/solver/" + sessionId, function (frame) {
       queue.push(JSON.parse(frame.body));
+      schedule();
     });
     // Give the broker a beat to register the subscription before the solve starts.
     setTimeout(function () {
@@ -229,5 +260,4 @@
   buildBoard(8);
   captionEl.textContent = "Place one queen in each row without sharing a column or diagonal.";
   render();
-  requestAnimationFrame(tick);
 })();

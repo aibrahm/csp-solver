@@ -57,10 +57,17 @@ aside { grid-column: 8 / -1; padding-left: 24px; }
 label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
 button, input, select { height: 44px; font: inherit; font-size: 16px; border-radius: 4px; }
 input, select { padding-inline: 12px; width: 100%; border: 1px solid var(--muted); background: var(--paper); color: var(--ink); }
-button { padding-inline: 24px; background: var(--claret); color: var(--paper); border: none; font-weight: 500; }
+button { min-width: 104px; padding-inline: 16px; background: var(--claret); color: var(--paper); border: none; font-weight: 500; }
 button, select { cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
-button:hover:enabled { filter: brightness(1.15); }
+@media (hover:hover) {
+  button:hover:enabled { filter: brightness(1.15); }
+  input:hover:enabled, select:hover { border-color: var(--claret); }
+}
+input:disabled { opacity: .68; }
+select { cursor: pointer; }
+#feed > :last-child { font-weight: 600; }
+.value { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--claret); outline-offset: 3px; }
 .statusline { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 
@@ -74,7 +81,9 @@ button:hover:enabled { filter: brightness(1.15); }
 #feed b { color: var(--ink); }
 @media (prefers-reduced-motion: no-preference) {
   .glyph { transition: transform 100ms ease-out; }
-  button { transition: filter 140ms ease; }
+  button { transition: filter 140ms ease, transform 100ms ease-out; }
+  button:active:enabled { transform: scale(.97); }
+  .solved .glyph { transition: color 170ms ease-out, transform 100ms ease-out; }
 }
 @media (max-width: 900px) {
   .shell { max-width: 640px; padding-inline: 16px; }
