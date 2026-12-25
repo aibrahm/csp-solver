@@ -143,8 +143,8 @@
           pushFeed("sol", "Completed: satisfiable in " + m.elapsedTimeMs + " ms");
         } else {
           boardEl.classList.add("failed");
-          setStatus("bad", "Unsatisfiable for n=" + n);
-          captionEl.innerHTML = "<b class=\"no\">Unsatisfiable.</b> No arrangement of " + n + " queens exists";
+          setStatus("bad", "No solution");
+          captionEl.textContent = "No arrangement of " + n + " queens exists.";
           pushFeed("bt", "Completed: unsatisfiable");
         }
         solveBtn.disabled = false;
@@ -198,7 +198,7 @@
 
   var localSearch = typeof solveQueens === "function";
   if (localSearch) {
-    setStatus("", "Ready · Browser demo");
+    setStatus("", "Ready");
     solveBtn.disabled = false;
   } else {
     var brokerURL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/solver";
@@ -233,6 +233,7 @@
     feedLines = [];
     queue = [];
     render();
+    document.querySelector(".metrics").hidden = false;
     playback(true);
     setStatus("live", "Searching…");
     captionEl.textContent = "";
@@ -257,7 +258,18 @@
     }, 120);
   });
 
-  buildBoard(8);
-  captionEl.textContent = "Place one queen in each row without sharing a column or diagonal.";
+  function previewBoard(size) {
+    buildBoard(size);
+    document.querySelector(".metrics").hidden = true;
+    feedEl.replaceChildren();
+    captionEl.textContent = "Place one queen in each row without sharing a column or diagonal.";
+    if (!solveBtn.disabled) setStatus("", "Ready");
+  }
+  nInput.addEventListener("input", function () {
+    if (!running && nInput.validity.valid && nInput.value && nInput.valueAsNumber !== n) {
+      previewBoard(nInput.valueAsNumber);
+    }
+  });
+  previewBoard(8);
   render();
 })();

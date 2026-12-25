@@ -34,7 +34,7 @@ body {
 .shell { max-width: 1120px; margin-inline: auto; padding: 0 32px; }
 header { margin: 40px 0 24px; }
 .masthead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-left: 24px; }
-h1 { font: 650 20px/1.2 var(--serif); letter-spacing: -.03em; }
+h1 { font: 650 24px/1.2 var(--serif); letter-spacing: -.03em; }
 .statusline { font-size: 14px; }
 main { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px; margin-bottom: 48px; }
 .boardcol { grid-column: span 7; }
@@ -77,7 +77,9 @@ select { cursor: pointer; }
 .metric { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; padding-block: 4px; }
 .value { font: 600 16px var(--serif); }
 #feed { color: var(--muted); line-height: 24px; max-height: 192px; overflow: auto; }
-#feed:empty::before { content: "Moves appear as the solver places queens."; }
+.feedwrap:has(#feed:empty), .metrics[hidden], .board-note:empty { display: none; }
+.metric .label { color: var(--muted); }
+#mElapsed::after { content: " ms"; font-weight: 400; }
 #feed b { color: var(--ink); }
 @media (prefers-reduced-motion: no-preference) {
   .glyph { transition: transform 100ms ease-out; }
@@ -96,8 +98,11 @@ select { cursor: pointer; }
   .boardcol { grid-column: 1; margin-bottom: 24px; }
 }
 @media (max-width: 599px) {
-  .controls { flex-wrap: wrap; }
-  button { width: 100%; }
+  .controls { gap: 10px; }
+  button { min-width: 82px; padding-inline: 8px; }
+  input, select { padding-inline: 6px; }
+  .masthead { flex-wrap: wrap; gap: 4px 12px; }
+  h1 { font-size: 21px; }
   #ranks, #files { font-size: 12px; }
 }
 </style>
@@ -140,10 +145,10 @@ select { cursor: pointer; }
     </div>
 
 
-    <div class="metrics">
+    <div class="metrics" hidden>
       <div class="metric"><div class="value" id="mNodes">0</div><div class="label">Nodes explored</div></div>
       <div class="metric"><div class="value bt" id="mBacktracks">0</div><div class="label">Backtracks</div></div>
-      <div class="metric"><div class="value" id="mElapsed">0</div><div class="label">Solver time, ms</div></div>
+      <div class="metric"><div class="value" id="mElapsed">0</div><div class="label">Solver time</div></div>
       <div class="metric"><div class="value" id="mPlaced">0 / 8</div><div class="label">Queens placed</div></div>
     </div>
 
