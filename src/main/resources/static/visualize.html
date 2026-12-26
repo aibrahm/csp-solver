@@ -7,9 +7,31 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext x='0' y='13' font-size='13' fill='%23262a33'%3E%E2%99%9B%3C/text%3E%3C/svg%3E">
 <style>
 @font-face {
-  font-family: "Source Serif";
-  src: url("fonts/source-serif.woff2") format("woff2");
-  font-weight: 200 900;
+  font-family: "TeX Gyre Heros";
+  src: local("Helvetica"), url("fonts/texgyreheros-regular.otf") format("opentype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: local("Helvetica-Bold"), url("fonts/texgyreheros-bold.otf") format("opentype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: local("Helvetica-Oblique"), url("fonts/texgyreheros-italic.otf") format("opentype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: local("Helvetica-BoldOblique"), url("fonts/texgyreheros-bolditalic.otf") format("opentype");
+  font-style: italic;
+  font-weight: 700;
   font-display: swap;
 }
 :root {
@@ -21,20 +43,20 @@
   --rule: light-dark(#d6bca9, #735851);
   --claret: light-dark(#890f39, #ffadc1);
   --teal: light-dark(#086354, #95e4c0);
-  --serif: "Source Serif", Georgia, serif;
+  --sans: "Helvetica Neue", "TeX Gyre Heros", Arial, sans-serif;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
   background: var(--paper);
   color: var(--ink);
-  font: 16px/1.5 var(--serif);
-  letter-spacing: -.008em;
+  font: 16px/1.5 var(--sans);
+  letter-spacing: -.014em;
   font-variant-numeric: tabular-nums;
 }
 .shell { max-width: 1120px; margin-inline: auto; padding: 0 32px; }
 header { margin: 40px 0 24px; }
 .masthead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-left: 24px; }
-h1 { font: 650 24px/1.2 var(--serif); letter-spacing: -.03em; }
+h1 { font: 600 24px/1.2 var(--sans); letter-spacing: -.03em; }
 .statusline { font-size: 14px; }
 main { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px; margin-bottom: 48px; }
 .boardcol { grid-column: span 7; }
@@ -50,7 +72,7 @@ main { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px
 .solved .glyph, .no, .bt, .bad, .live { color: var(--claret); }
 .board-note { margin: 12px 0 0 24px; color: var(--muted); }
 aside { grid-column: 8 / -1; padding-left: 24px; }
-.sect-title { font: 600 16px var(--serif); letter-spacing: -.035em; margin-bottom: 12px; }
+.sect-title { font: 600 16px var(--sans); letter-spacing: -.035em; margin-bottom: 12px; }
 .controls { display: flex; gap: 16px; align-items: end; margin-bottom: 32px; }
 .field { flex: 1; min-width: 0; }
 .field:nth-child(2) { flex: 1.4; }
@@ -75,7 +97,7 @@ select { cursor: pointer; }
 #feed { font-size: 14px; }
 .metrics { margin-bottom: 32px; }
 .metric { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; padding-block: 4px; }
-.value { font: 600 16px var(--serif); }
+.value { font: 600 16px var(--sans); }
 #feed { color: var(--muted); line-height: 24px; max-height: 192px; overflow: auto; }
 .feedwrap:has(#feed:empty), .metrics[hidden], .board-note:empty { display: none; }
 .metric .label { color: var(--muted); }
@@ -105,6 +127,105 @@ select { cursor: pointer; }
   h1 { font-size: 21px; }
   #ranks, #files { font-size: 12px; }
 }
+
+#puzzles {display:flex;flex-wrap:wrap;gap:20px;margin:16px 0 0 24px}
+#puzzles a {color:var(--muted);text-underline-offset:4px}
+#puzzles a[aria-current] {color:var(--claret)}
+.sq.blocked::before {content:"";position:absolute;width:12%;aspect-ratio:1;background:var(--claret);opacity:.55;border-radius:50%}
+.sq.pinned .glyph {color:var(--teal);transform:scale(1)}
+.sq[role=button] {cursor:pointer;position:relative}
+.sq[role=button]:hover {box-shadow:inset 0 0 0 2px var(--teal)}
+#compare {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 20px}
+#compare button {padding:0;background:none;color:var(--ink);text-align:left;height:auto}
+#compare button[aria-pressed=true] {color:var(--claret);text-decoration:underline;text-underline-offset:4px}
+#compare canvas {display:block;width:108px;max-width:100%;margin:10px 0 4px}
+#compare small {display:block;color:var(--muted);margin-top:6px}
+#history {margin-bottom:16px;accent-color:var(--claret)}
+#history input {padding:0;height:26px}
+#problems {grid-column:1/-1;max-width:560px;width:100%;margin:auto}
+#problems input {height:auto;text-align:center;aspect-ratio:1;padding:0;border:1px solid var(--rule);border-radius:0}
+#problems input:read-only {background:var(--square)}
+#puzzle {display:grid;grid-template-columns:repeat(9,1fr);margin-bottom:18px}
+#puzzle input:nth-child(3n) {border-right-color:var(--ink)}
+#puzzle input:nth-child(n+19):nth-child(-n+27),#puzzle input:nth-child(n+46):nth-child(-n+54){border-bottom-color:var(--ink)}
+#puzzle svg {grid-column:1/-1}
+#puzzle circle {cursor:pointer}
+@media(max-width:600px){#puzzles {margin-left:0}}
+
+:root { --space: 8px; --target: 44px; }
+#puzzles { gap: 0 24px; margin-block-start: 12px; }
+#puzzles a { display: inline-flex; align-items: center; min-height: var(--target); text-decoration: none; }
+#puzzles a:is([aria-current],:hover) { text-decoration: underline; }
+#puzzle-switch { display: none; }
+:is(a, button, select, input, summary):focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+#problems { max-width: 640px; }
+#problems h2 { font-size: 22px; letter-spacing: -.025em; margin-bottom: var(--space); }
+#rules { color: var(--muted); line-height: 1.6; }
+#plans summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; gap:12px; min-height:48px; color:var(--claret); font-weight:600; }
+#plans summary::after { content:"+"; font-size:22px; }
+#plans [open] summary::after { content:"−"; }
+#plans { margin-block:0 16px; }
+#plans details { margin-bottom:var(--space); }
+#plans dl { margin-bottom:24px; }
+#plans dl div { display:grid; grid-template-columns: minmax(0,1fr) auto; gap:16px; align-items:baseline; padding-block:8px; }
+#plans dt { display:grid; grid-template-columns:96px 1fr; }
+#plans dt span { font-weight:400; }
+#search-stats summary {cursor:pointer; min-height:44px; padding-block:10px}
+#compareWalk {display:inline-flex;align-items:center;min-height:44px;color:var(--claret);text-underline-offset:4px}
+@media(max-width:700px){
+  #puzzles {display:none}
+  #puzzle-switch { display:block; margin-top:16px; width:100%; }
+  .shell {padding-inline:16px}
+  header {margin:20px 0 24px}
+  .controls {gap:12px}
+}
+#conflicts {display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media(max-width:540px){#conflicts{grid-template-columns:repeat(3,1fr)}}
+#sessions dl {display:grid;grid-template-columns:auto 1fr;gap:8px 24px}
+#sessions dt {font-weight:600}
+#sessions dd {margin:0}
+@media(max-width:420px){#sessions dl{font-size:16px;gap:8px 16px}}
+
+/* Keep the board, controls and programme headings on the same grid. */
+#plans dt, .metric, .controls {font-variant-numeric:tabular-nums}
+#plans dt {grid-template-columns:100px minmax(0,1fr)}
+#plans dd {font-weight:600;white-space:nowrap}
+h1 {letter-spacing:-.035em}
+#rules {max-width:56ch}
+@media(min-width:901px) {
+  body:has(#problems) .shell {max-width:832px}
+  body:has(#problems) .masthead {padding-left:0}
+  body:has(#problems) #puzzles {margin-left:0}
+  #problems {max-width:none}
+  #plans dl div {padding-block:10px}
+}
+@media(max-width:700px) {
+  #plans dt {display:block;line-height:1.4;text-wrap:pretty}
+  #plans dt span {margin-inline-start:8px}
+  #plans dl div {padding-block:10px}
+}
+/* Keep square focus distinct from fixed queens and attacked cells. */
+.sq[role=button]:focus-visible { outline: 3px solid var(--teal); outline-offset:-3px; }
+.sq.pinned { box-shadow:inset 0 0 0 2px var(--teal) }
+.board-note { margin:0 0 24px; font-size:15px; line-height:1.5; max-width:40ch; }
+#history input {height:44px}
+#plans dl div:last-child dt {display:block}
+#plans dl div:last-child dd {font-variant-numeric:tabular-nums;color:var(--ink)}
+#plans summary::after {width:1em;text-align:center}
+#plans dt {font-weight:600}
+#plans dd {color:var(--claret)}
+#rules {color:var(--ink);font-weight:500}
+#search-count {margin:8px 0 16px}
+@media(max-width:900px) {
+  .board-note {margin-left:24px}
+  .boardcol {margin-bottom:12px}
+  .controls {display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+  .controls > button {width:100%;min-width:0}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #plans details[open] dl {animation:reveal-plan .16s ease-out}
+}
+@keyframes reveal-plan {from {opacity:0;transform:translateY(-4px)}}
 </style>
 </head>
 <body>
@@ -112,6 +233,7 @@ select { cursor: pointer; }
 <header>
   <div class="shell">
     <div class="masthead"><h1>N-Queens solver</h1><div class="statusline" role="status"><span id="statusText">Connecting&hellip;</span></div></div>
+    <nav id="puzzles" hidden style="display:none"><a href="#queens">N-Queens</a><a href="#sudoku">Sudoku</a><a href="#graph">Graph colouring</a></nav>
   </div>
 </header>
 
@@ -123,7 +245,7 @@ select { cursor: pointer; }
       <div id="board" aria-label="chessboard"></div>
       <div id="files"></div>
     </div>
-    <div class="board-note" id="caption"></div>
+
   </div>
 
   <aside>
@@ -145,6 +267,8 @@ select { cursor: pointer; }
     </div>
 
 
+    <div id="experiments"></div>
+    <div class="board-note" id="caption"></div>
     <div class="metrics" hidden>
       <div class="metric"><div class="value" id="mNodes">0</div><div class="label">Nodes explored</div></div>
       <div class="metric"><div class="value bt" id="mBacktracks">0</div><div class="label">Backtracks</div></div>
@@ -160,6 +284,7 @@ select { cursor: pointer; }
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+<script src="puzzles.js"></script>
 <script src="board.js"></script>
 </body>
 </html>

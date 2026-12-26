@@ -1,5 +1,5 @@
 // Static demo only. Emit the board's assignment and rollback events locally.
-function solveQueens(n) {
+function solveQueens(n, pins = {}, order = 'fewest') {
   const start = performance.now();
   const moves = [];
   let nodes = 0;
@@ -10,7 +10,9 @@ function solveQueens(n) {
   }
 
   // A domain is a bit set of available columns. Null marks an assigned row.
+  let limited = false;
   function search(domains, depth) {
+    if (moves.length >= 30000) { limited = true; return false; }
     if (depth === n) return true;
     let row = -1;
     let least = n + 1;
@@ -19,7 +21,7 @@ function solveQueens(n) {
       let count = 0;
       for (let bits = domains[i]; bits; bits &= bits - 1) count++;
       if (!count) return false;
-      if (count < least) {
+      if (count < least && (order === 'fewest' || row === -1)) {
         row = i;
         least = count;
       }
@@ -36,13 +38,15 @@ function solveQueens(n) {
         return mask & ~(bit | (bit << distance) | (bit >>> distance));
       });
       if (search(next, depth + 1)) return true;
+      if (limited) return false;
       backtracks++;
       emit('BACKTRACK', { variable, depth });
     }
     return false;
   }
 
-  const satisfiable = search(Array(n).fill((1 << n) - 1), 0);
-  emit('COMPLETED', { satisfiable });
+  const domains = Array.from({length:n}, (_,i)=>pins[i] === undefined ? (1 << n)-1 : 1 << pins[i]);
+  const satisfiable = search(domains, 0);
+  emit('COMPLETED', { satisfiable, limited });
   return moves;
 }

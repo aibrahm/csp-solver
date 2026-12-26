@@ -11,7 +11,11 @@ A Constraint Satisfaction Problem (CSP) Solver implemented as a Spring Boot micr
 
 [Try the N-Queens board in your browser](https://abdelrahmanibrm.com/csp-solver/visualize.html). This standalone demo runs a JavaScript backtracking search with forward checking. To build it locally, run `node scripts/export-demo.mjs` and serve `target/demo` as a static directory.
 
-The screenshots below show the Spring Boot version. It streams assignments and backtracks from the Java solver over WebSocket.
+Tap a square to fix a queen. Solve compares row order with the fewest remaining choices. Drag the slider to rewind either search. Each trace stops at 30,000 moves. The browser also solves Sudoku and graph colouring locally.
+
+![Comparing the same board after twelve moves](docs/screenshots/comparison.png)
+
+The following screenshots show the Spring Boot version. It streams assignments and backtracks from the Java solver over WebSocket.
 
 ![Live search visualization](docs/screenshots/nqueens-live.gif)
 
@@ -321,3 +325,7 @@ curl http://localhost:8080/actuator/health
 ## License
 
 MIT License. See [LICENSE](LICENSE) for the full text.
+
+The Timetable tab in the browser demo uses the same graph colouring solver to schedule six exams in two sessions. The portfolio hosts the matching quantum experiment at `/quantum/?mask=31#search`. The mask selects conflicts AB, BC, CD, DE, EF and AC from least to most significant bit. Exam A is fixed to the morning in both demos.
+
+The UdeM tab uses the Winter 2027 snapshot in planner/winter.json. Run sh planner/build.sh with esbuild on PATH to refresh the browser bundle. The university listings are previews. Confirm enrolment details separately.

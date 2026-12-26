@@ -20,6 +20,9 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Browser puzzles
+        run: node scripts/test-demo.mjs
+
       - name: Test
         run: mvn -B test
 

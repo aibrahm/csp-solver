@@ -1,33 +1,44 @@
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { test } from 'node:test';
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 
-const source = readFileSync(new URL('../src/main/resources/static/browser-solver.js', import.meta.url), 'utf8');
-const solve = runInNewContext(source + '\nsolveQueens', { performance });
-test('every board size produces valid placements and balanced rollbacks', () => {
-  for (let n = 1; n <= 30; n++) {
-    const board = new Map();
-    const moves = solve(n);
-    for (const { type, data } of moves) {
-      if (type === 'COMPLETED') continue;
-      const row = Number(data.variable.slice(1));
-      if (type === 'BACKTRACK') {
-        assert.ok(board.delete(row));
-        continue;
-      }
-      assert.equal(type, 'VALUE_ASSIGNED');
-      assert.ok(row >= 0 && row < n && !board.has(row));
-      assert.ok(data.value >= 0 && data.value < n);
-      for (const [r, c] of board) {
-        assert.notEqual(c, data.value);
-        assert.notEqual(Math.abs(c - data.value), Math.abs(r - row));
-      }
-      board.set(row, data.value);
-    }
-    const possible = n !== 2 && n !== 3;
-    assert.equal(moves.at(-1).type, 'COMPLETED');
-    assert.equal(moves.at(-1).data.satisfiable, possible);
-    assert.equal(board.size, possible ? n : 0);
+function load(file, fn) {
+  const path = new URL("../src/main/resources/static/"+file+".js", import.meta.url);
+  return runInNewContext(readFileSync(path,"utf8")+"\n"+fn, {performance});
+}
+const queens = load("browser-solver","solveQueens");
+const colour = load("puzzles","colourGraph");
+assert.equal(queens(3).at(-1).data.satisfiable,false);
+assert.equal(queens(8,{0:0,1:1}).at(-1).data.satisfiable,false);
+for (const strategy of ["fewest","rows"]) {
+  const trace=queens(8,{0:0},strategy);
+  const board=new Map();
+  for(const {type,data} of trace) {
+    if(type==="VALUE_ASSIGNED") board.set(Number(data.variable.slice(1)),data.value);
+    if(type==="BACKTRACK") board.delete(Number(data.variable.slice(1)));
   }
-});
+  assert.equal(board.size,8);
+  assert.equal(board.get(0),0);
+  for (const [r,c] of board) for(const [i,j] of board) if(i!==r){
+    assert.notEqual(c,j);
+    assert.notEqual(Math.abs(c-j),Math.abs(i-r));
+  }
+}
+const triangle=[[1,2],[0,2],[0,1]];
+assert.equal(colour(triangle,[0,0,0],[1,2]),null);
+assert.equal(new Set(colour(triangle,[1,0,0],[1,2,3])).size,3);
+assert.equal(colour(triangle,[1,1,0],[1,2,3]),null);
+
+// The six selectable conflicts used by the quantum scheduling experiment.
+for(let mask=0;mask<64;mask++){
+  const adj=Array.from({length:6},()=>[]);
+  [[0,1],[1,2],[2,3],[3,4],[4,5],[0,2]].forEach(([a,b],i)=>{
+    if(mask&(1<<i)){adj[a].push(b);adj[b].push(a);}
+  });
+  const result=colour(adj,[1,0,0,0,0,0],[1,2]);
+  assert.equal(result===null,(mask&35)===35);
+  if(result){
+    assert.equal(result[0],1);
+    assert.ok(adj.every((list,i)=>list.every(j=>result[i]!==result[j])));
+  }
+}

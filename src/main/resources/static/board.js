@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  if (!document.getElementById("board")) return;
 
   var boardEl = document.getElementById("board");
   var ranksEl = document.getElementById("ranks");
@@ -30,6 +31,8 @@
   var lastTime = 0;
   var credit = 0;
 
+  var pins = {}, traces = [], selected = 0, cursor = 0;
+  var experiment = document.getElementById("experiments");
   function playback(active) {
     running = active;
     paused = false;
@@ -78,6 +81,7 @@
         g.className = "glyph";
         g.textContent = "♛";
         sq.appendChild(g);
+        if (localSearch) makePin(sq,r,c);
         boardEl.appendChild(sq);
         squares[r].push(sq);
       }
@@ -118,7 +122,7 @@
       case "BACKTRACK": {
         var rb = rowOf(d.variable);
         if (!isNaN(rb)) queens[rb] = -1;
-        pushFeed("bt", "Backtrack " + d.variable + " (depth " + d.depth + ")");
+        pushFeed("bt", "Undo " + d.variable + " — no legal continuation");
         break;
       }
       case "PROGRESS":
@@ -136,7 +140,10 @@
         break;
       case "COMPLETED":
         playback(false);
-        if (d.satisfiable) {
+        if (d.limited) {
+          setStatus("bad","Search limit");
+          captionEl.textContent = "Stopped at 30,000 moves. Try a smaller board.";
+        } else if (d.satisfiable) {
           boardEl.classList.add("solved");
           setStatus("ok", "Solved");
           captionEl.textContent = "";
@@ -144,7 +151,7 @@
         } else {
           boardEl.classList.add("failed");
           setStatus("bad", "No solution");
-          captionEl.textContent = "No arrangement of " + n + " queens exists.";
+          captionEl.textContent = "No solution for this board and its fixed queens.";
           pushFeed("bt", "Completed: unsatisfiable");
         }
         solveBtn.disabled = false;
@@ -160,6 +167,20 @@
         renderedCols[r] = queens[r];
       }
     }
+    if (localSearch) {
+      const placed = queens.map((v,i)=>pins[i] ?? v);
+      const forbidden = new Set(), diagonals = new Set(), sums = new Set();
+      placed.forEach((v,i)=>{if(v>=0){forbidden.add(v);diagonals.add(i-v);sums.add(i+v);}});
+      squares.forEach((row,r)=>row.forEach((cell,c)=>{
+        cell.classList.toggle("blocked",placed[r]<0 && (forbidden.has(c)||diagonals.has(r-c)||sums.has(r+c)));
+      }));
+      if (traces.length) {
+        document.querySelectorAll("#compare canvas").forEach((canvas,i)=>drawPreview(canvas,traces[i]));
+        const slider = document.getElementById("seek");
+        slider.value = cursor;
+        document.getElementById("move").textContent = "Move " + cursor + " of " + slider.max;
+      }
+    }
     mNodes.textContent = counters.nodes.toLocaleString();
     mBacktracks.textContent = counters.backtracks.toLocaleString();
     mElapsed.textContent = counters.elapsed.toLocaleString();
@@ -173,7 +194,7 @@
   }
 
   function schedule() {
-    if (!frame && !paused && queue.length) frame = requestAnimationFrame(tick);
+    if (!frame && !paused && (localSearch ? cursor < queue.length : queue.length)) frame = requestAnimationFrame(tick);
   }
 
   function tick(now) {
@@ -185,8 +206,8 @@
     lastTime = now;
     credit = rate ? credit + rate * delta / 1000 : queue.length;
     if (credit >= 1) {
-      while (queue.length && credit >= 1) {
-        var m = queue.shift();
+      while ((localSearch ? cursor < queue.length : queue.length) && credit >= 1) {
+        var m = localSearch ? queue[cursor++] : queue.shift();
         applyEvent(m);
         if (m.type === "VALUE_ASSIGNED" || m.type === "BACKTRACK") credit--;
       }
@@ -239,7 +260,9 @@
     captionEl.textContent = "";
 
     if (localSearch) {
-      queue = solveQueens(size);
+      traces = [solveQueens(size,pins), solveQueens(size,pins,"rows")];
+      compare();
+      replay(0,0,false);
       schedule();
       return;
     }
@@ -258,11 +281,116 @@
     }, 120);
   });
 
-  function previewBoard(size) {
+  function makePin(cell,r,c) {
+    cell.setAttribute("role","button");
+    cell.setAttribute("aria-label","Fix queen " + fileName(c) + (n-r));
+    cell.setAttribute("aria-pressed",String(pins[r] === c));
+    cell.tabIndex = r === 0 && c === 0 ? 0 : -1;
+    cell.onfocus = () => {
+      const last = boardEl.querySelector('[tabindex="0"]');
+      if (last) last.tabIndex = -1;
+      cell.tabIndex = 0;
+    };
+    cell.classList.toggle("pinned",pins[r] === c);
+    cell.onkeydown = e => {
+      const moves = {ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1]};
+      const delta = moves[e.key];
+      if (delta) {
+        e.preventDefault();
+        squares[r+delta[0]]?.[c+delta[1]]?.focus();
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cell.click(); }
+    };
+    cell.onclick = () => {
+      if (running && !paused) return;
+      playback(false);
+      if (pins[r] === c) delete pins[r]; else pins[r] = c;
+      previewBoard(n,pins);
+      render();
+      squares[r][c].focus({preventScroll:true});
+    };
+  }
+
+  // Advance both previews by the same number of events, even when their
+  // solutions differ in length. Rebuild only on a backwards seek.
+  function drawPreview(canvas, trace) {
+    const size = 160/n;
+    const ctx=canvas.getContext("2d");
+    if (!canvas.positions || canvas.step > cursor) {
+      canvas.positions=Array(n).fill(-1);
+      canvas.step=0;
+    }
+    while (canvas.step<Math.min(trace.length,cursor)) {
+      const event=trace[canvas.step++];
+      if (event.data.variable) canvas.positions[rowOf(event.data.variable)]=event.type==="BACKTRACK"?-1:event.data.value;
+    }
+    const style=getComputedStyle(boardEl);
+    ctx.clearRect(0,0,160,160);
+    ctx.fillStyle=style.color;
+    for(let r=0;r<n;r++) {
+      for(let c=0;c<n;c++){
+        ctx.globalAlpha=(r+c)%2?.16:.04;
+        ctx.fillRect(c*size,r*size,size,size);
+      }
+      const col=pins[r] ?? canvas.positions[r];
+      if(col>=0){
+        ctx.globalAlpha=1;
+        ctx.beginPath();
+        ctx.arc((col+.5)*size,(r+.5)*size,size*.33,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function compare() {
+    experiment.innerHTML = '<div id="compare"></div><label id="history"><span id="move"></span><input type="range" min="0" id="seek"></label>';
+    traces.forEach((trace,i)=>{
+      const last = trace[trace.length-1];
+      const column = document.createElement("div");
+      const button = document.createElement("button");
+      button.textContent = i ? "Row by row" : "Fewest choices";
+      button.onclick = ()=>replay(i,Math.min(cursor,trace.length),true);
+      const total = document.createElement("small");
+      total.textContent = last.nodesExplored+" nodes, "+last.backtracks+" undos"+(last.data.limited?" (limit)":"");
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=160;
+      canvas.setAttribute("aria-hidden","true");
+      button.append(canvas);
+      column.append(button,total);
+      document.getElementById("compare").append(column);
+    });
+    document.getElementById("seek").oninput = e=>replay(selected,Number(e.target.value),true);
+  }
+
+  function replay(index,position,hold) {
+    selected=index;
+    queue=traces[index];
+    cursor=0;
+    document.querySelectorAll("#compare button").forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
+    document.getElementById("seek").max=queue.length;
+    queens.fill(-1);
+    counters={nodes:0,backtracks:0,elapsed:0};
+    feedLines=[];
+    boardEl.classList.remove("solved","failed");
+    captionEl.textContent="Dots mark squares under attack.";
+    playback(true);
+    if (hold) {
+      paused=true;
+      solveBtn.textContent="Resume";
+      setStatus("live","Paused");
+    }
+    while(cursor<position) applyEvent(queue[cursor++]);
+    render();
+  }
+
+  function previewBoard(size, fixed = {}) {
+    pins = fixed; traces = []; queue = []; experiment.replaceChildren();
     buildBoard(size);
     document.querySelector(".metrics").hidden = true;
     feedEl.replaceChildren();
     captionEl.textContent = "Place one queen in each row without sharing a column or diagonal.";
+    if (localSearch) captionEl.textContent = "Fix a queen by selecting a square. Dots show attacks.";
     if (!solveBtn.disabled) setStatus("", "Ready");
   }
   nInput.addEventListener("input", function () {
