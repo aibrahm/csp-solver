@@ -78,6 +78,15 @@
   font-weight: 700;
   font-display: swap;
 }
+/* Approximate a half-step between static faces without changing text metrics. */
+:root { --ui-stroke: 0.008em; }
+:where(code, pre, kbd, samp, svg, .cm-editor, .font-mono, .font-medium, .font-semibold, .font-bold) {
+  -webkit-text-stroke-width: 0;
+}
+@media (forced-colors: active) {
+  :root { --ui-stroke: 0; }
+}
+
 :root {
   color-scheme: light dark;
   --paper: light-dark(#fff3e8, #211c1c);
@@ -94,6 +103,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 350 16px/1.5 var(--sans);
+  -webkit-text-stroke-width: var(--ui-stroke);
   font-synthesis: none;
   letter-spacing: -.014em;
   font-variant-numeric: tabular-nums;
@@ -101,7 +111,7 @@ body {
 .shell { max-width: 1120px; margin-inline: auto; padding: 0 32px; }
 header { margin: 40px 0 24px; }
 .masthead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-left: 24px; }
-h1 { font: 300 24px/1.2 var(--sans); letter-spacing: -.03em; }
+h1 { font: 300 24px/1.2 var(--sans); -webkit-text-stroke-width: var(--ui-stroke); letter-spacing: -.03em; }
 .statusline { font-size: 14px; }
 main { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px; margin-bottom: 48px; }
 .boardcol { grid-column: span 7; }
@@ -117,14 +127,14 @@ main { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px
 .solved .glyph, .no, .bt, .bad, .live { color: var(--claret); }
 .board-note { margin: 12px 0 0 24px; color: var(--muted); }
 aside { grid-column: 8 / -1; padding-left: 24px; }
-.sect-title { font: 400 16px var(--sans); letter-spacing: -.012em; margin-bottom: 12px; }
+.sect-title { font: 400 16px var(--sans); -webkit-text-stroke-width: 0; letter-spacing: -.012em; margin-bottom: 12px; }
 .controls { display: flex; gap: 16px; align-items: end; margin-bottom: 32px; }
 .field { flex: 1; min-width: 0; }
 .field:nth-child(2) { flex: 1.4; }
 label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
 button, input, select { height: 44px; font: inherit; font-size: 16px; border-radius: 4px; }
 input, select { padding-inline: 12px; width: 100%; border: 1px solid var(--muted); background: var(--paper); color: var(--ink); }
-button { min-width: 104px; padding-inline: 16px; background: var(--claret); color: var(--paper); border: none; font-weight:400; }
+button { min-width: 104px; padding-inline: 16px; background: var(--claret); color: var(--paper); border: none; font-weight:400; -webkit-text-stroke-width: 0; }
 button, select { cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 @media (hover:hover) {
@@ -133,7 +143,7 @@ button:disabled { opacity: .55; cursor: default; }
 }
 input:disabled { opacity: .68; }
 select { cursor: pointer; }
-#feed > :last-child { font-weight:400; }
+#feed > :last-child { font-weight:400; -webkit-text-stroke-width: 0; }
 .value { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--claret); outline-offset: 3px; }
 .statusline { display: flex; align-items: center; gap: 8px; color: var(--muted); }
@@ -142,11 +152,11 @@ select { cursor: pointer; }
 #feed { font-size: 14px; }
 .metrics { margin-bottom: 32px; }
 .metric { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; padding-block: 4px; }
-.value { font: 400 16px var(--sans); }
+.value { font: 400 16px var(--sans); -webkit-text-stroke-width: 0; }
 #feed { color: var(--muted); line-height: 24px; max-height: 192px; overflow: auto; }
 .feedwrap:has(#feed:empty), .metrics[hidden], .board-note:empty { display: none; }
 .metric .label { color: var(--muted); }
-#mElapsed::after { content: " ms"; font-weight: 400; }
+#mElapsed::after { content: " ms"; font-weight: 400; -webkit-text-stroke-width: 0; }
 #feed b { color: var(--ink); }
 @media (prefers-reduced-motion: no-preference) {
   .glyph { transition: transform 100ms ease-out; }
@@ -206,7 +216,7 @@ select { cursor: pointer; }
 #problems { max-width: 640px; }
 #problems h2 { font-size: 22px; letter-spacing: -.025em; margin-bottom: var(--space); }
 #rules { color: var(--muted); line-height: 1.6; }
-#plans summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; gap:12px; min-height:48px; color:var(--claret); font-weight:400; }
+#plans summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; gap:12px; min-height:48px; color:var(--claret); font-weight:400; -webkit-text-stroke-width: 0; }
 #plans summary::after { content:"+"; font-size:22px; }
 #plans [open] summary::after { content:"−"; }
 #plans { margin-block:0 16px; }
@@ -214,7 +224,7 @@ select { cursor: pointer; }
 #plans dl { margin-bottom:24px; }
 #plans dl div { display:grid; grid-template-columns: minmax(0,1fr) auto; gap:16px; align-items:baseline; padding-block:8px; }
 #plans dt { display:grid; grid-template-columns:96px 1fr; }
-#plans dt span { font-weight:400; }
+#plans dt span { font-weight:400; -webkit-text-stroke-width: 0; }
 #search-stats summary {cursor:pointer; min-height:44px; padding-block:10px}
 #compareWalk {display:inline-flex;align-items:center;min-height:44px;color:var(--claret);text-underline-offset:4px}
 @media(max-width:700px){
@@ -227,17 +237,17 @@ select { cursor: pointer; }
 #conflicts {display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 @media(max-width:540px){#conflicts{grid-template-columns:repeat(3,1fr)}}
 #sessions dl {display:grid;grid-template-columns:auto 1fr;gap:8px 24px}
-#sessions dt {font-weight:400}
+#sessions dt {font-weight:400; -webkit-text-stroke-width: 0;}
 #sessions dd {margin:0}
 @media(max-width:420px){#sessions dl{font-size:16px;gap:8px 16px}}
 
 /* Keep the board, controls and programme headings on the same grid. */
 #plans dt, .metric, .controls {font-variant-numeric:tabular-nums}
 #plans dt {grid-template-columns:100px minmax(0,1fr)}
-#plans dd {font-weight:400;white-space:nowrap}
+#plans dd {font-weight:400; -webkit-text-stroke-width: 0;white-space:nowrap}
 h1 { letter-spacing: -.02em; }
 h1, #problems h2, .sect-title { font-feature-settings: "ss02"; }
-#problems h2, b, strong, input, select { font-weight: 400; }
+#problems h2, b, strong, input, select { font-weight: 400; -webkit-text-stroke-width: 0; }
 #rules {max-width:56ch}
 @media(min-width:901px) {
   body:has(#problems) .shell {max-width:832px}
@@ -259,9 +269,9 @@ h1, #problems h2, .sect-title { font-feature-settings: "ss02"; }
 #plans dl div:last-child dt {display:block}
 #plans dl div:last-child dd {font-variant-numeric:tabular-nums;color:var(--ink)}
 #plans summary::after {width:1em;text-align:center}
-#plans dt {font-weight:400}
+#plans dt {font-weight:400; -webkit-text-stroke-width: 0;}
 #plans dd {color:var(--claret)}
-#rules {color:var(--ink);font-weight:400}
+#rules {color:var(--ink);font-weight:400; -webkit-text-stroke-width: 0;}
 #search-count {margin:8px 0 16px}
 @media(max-width:900px) {
   .board-note {margin-left:24px}
